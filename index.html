@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#030712" />
+  <title>Halbach Rescue: Orbital Odyssey</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #020617;
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .glass {
+      background: rgba(6, 13, 28, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .glass-strong {
+      background: rgba(5, 10, 22, 0.90);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .glow-sky { box-shadow: 0 0 32px rgba(56, 189, 248, 0.22); }
+    .glow-cyan { box-shadow: 0 0 22px rgba(34, 211, 238, 0.35); }
+    .glow-amber { box-shadow: 0 0 20px rgba(251, 191, 36, 0.32); }
+    .glow-emerald { box-shadow: 0 0 20px rgba(52, 211, 153, 0.32); }
+    .glow-violet { box-shadow: 0 0 20px rgba(167, 139, 250, 0.36); }
+    .safe-top { top: max(0.6rem, env(safe-area-inset-top)); }
+    .safe-bottom { bottom: max(0.6rem, env(safe-area-inset-bottom)); }
+    .safe-left { left: max(0.6rem, env(safe-area-inset-left)); }
+    .safe-right { right: max(0.6rem, env(safe-area-inset-right)); }
+    canvas#gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in { animation: popIn 0.22s ease-out; }
+    @keyframes slideDown {
+      0% { transform: translateY(-14px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .slide-down { animation: slideDown 0.28s ease-out; }
+    .touch-btn:active { transform: scale(0.92); filter: brightness(1.2); }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TOP HUD (Compact, Android safe-area aware) -->
+  <header id="topHud" class="fixed safe-top safe-left safe-right z-20 flex flex-col gap-1.5 pointer-events-none hidden">
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
+      <!-- Score / Hull / Recycle -->
+      <div class="flex items-center gap-1.5 pointer-events-auto">
+        <div class="glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-[11px] mono">
+          <div class="leading-none"><span class="text-slate-400 text-[9px] block">SCORE</span><strong id="hudScore" class="text-sky-300 text-xs sm:text-sm">0</strong></div>
+          <span class="text-slate-700">|</span>
+          <div class="leading-none"><span class="text-slate-400 text-[9px] block">SECTOR</span><strong id="hudSector" class="text-white text-xs sm:text-sm">1/4</strong></div>
+          <span class="text-slate-700 hidden sm:inline">|</span>
+          <div class="leading-none hidden sm:block"><span class="text-slate-400 text-[9px] block">AL-ORE</span><strong id="hudRecycleKg" class="text-lime-300 text-xs sm:text-sm">0kg</strong></div>
+          <span class="text-slate-700 hidden md:inline">|</span>
+          <div class="leading-none hidden md:block"><span class="text-slate-400 text-[9px] block">RANK</span><strong id="hudRank" class="text-amber-300 text-xs">ROOKIE</strong></div>
+        </div>
+
+        <div class="glass rounded-xl px-2 py-1.5 flex items-center gap-1 text-xs leading-none">
+          <span id="hudHull" class="text-rose-400 tracking-tight font-bold">♥♥♥</span>
+        </div>
+
+        <div id="comboBadge" class="glass rounded-xl px-2 py-1.5 text-[10px] mono font-extrabold text-emerald-300 border-emerald-400/40 hidden">
+          ×<span id="hudCombo">1</span>
+        </div>
+      </div>
+
+      <!-- Right Controls: Magnet Array + Utility Buttons -->
+      <div class="flex items-center gap-1 pointer-events-auto">
+        <div class="glass rounded-xl p-0.5 flex items-center gap-0.5 text-[9px] sm:text-[10px] mono">
+          <button data-arr="halbach" class="arr-pill px-1.5 sm:px-2 py-1 rounded-lg bg-sky-500/30 text-sky-200 font-bold transition">1·HAL</button>
+          <button data-arr="alternating" class="arr-pill px-1.5 sm:px-2 py-1 rounded-lg text-slate-400 hover:text-white transition">2·ALT</button>
+          <button data-arr="uniform" class="arr-pill px-1.5 sm:px-2 py-1 rounded-lg text-slate-400 hover:text-white transition">3·UNI</button>
+        </div>
+        <button id="btnMapToggle" class="glass hover:bg-slate-800 border-cyan-400/40 rounded-xl px-2.5 py-1.5 text-[10px] font-bold mono text-cyan-300 transition">MAP</button>
+        <button id="btnGyro" class="glass hover:bg-slate-800 rounded-xl px-2 py-1.5 text-[10px] font-bold mono text-slate-300 transition">GYRO</button>
+        <button id="btnPadToggle" class="glass hover:bg-slate-800 rounded-xl px-2 py-1.5 text-[10px] font-bold mono text-sky-300 transition hidden sm:inline-flex">PAD</button>
+        <button id="btnPause" class="glass hover:bg-slate-800 rounded-xl px-2 py-1.5 text-[10px] font-bold mono text-slate-200 transition">II</button>
+        <button id="btnMute" class="glass hover:bg-slate-800 rounded-xl px-2 py-1.5 text-[10px] font-bold mono text-slate-200 transition">SFX</button>
+      </div>
+    </div>
+
+    <!-- Adventure Mission Objective Banner + Mini Bars -->
+    <div class="flex items-center justify-between gap-2">
+      <div id="missionBanner" class="glass rounded-xl px-2.5 py-1 flex items-center gap-2 max-w-xs sm:max-w-md pointer-events-auto">
+        <span id="sectorDot" class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
+        <div class="min-w-0 leading-tight">
+          <div id="hudSectorName" class="text-[9px] mono font-bold text-cyan-300 uppercase tracking-wider truncate">Sector 1 · LEO Graveyard</div>
+          <div id="hudObjective" class="text-[10px] sm:text-[11px] text-slate-200 font-medium truncate">Stabilize 0/4 satellites</div>
+        </div>
+      </div>
+
+      <!-- Live Halbach Telemetry -->
+      <div class="glass rounded-xl px-2.5 py-1 hidden md:flex items-center gap-3 text-[9px] mono text-slate-300">
+        <div>FLUX <strong id="telFlux" class="text-cyan-300">0 mT</strong></div>
+        <div>TORQUE <strong id="telTorque" class="text-emerald-300">0 mN·m</strong></div>
+        <div>LEAK <strong id="telLeak" class="text-amber-300">12%</strong></div>
+      </div>
+
+      <!-- Compact Shield & Dash bars on mobile/desktop -->
+      <div class="glass rounded-xl px-2.5 py-1.5 flex items-center gap-2.5 w-36 sm:w-52">
+        <div class="flex-1 min-w-0">
+          <div class="flex justify-between text-[8px] mono text-slate-400 leading-none mb-0.5">
+            <span>SHIELD</span><span id="shieldPct" class="text-emerald-300">100%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="shieldBar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400" style="width:100%"></div>
+          </div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex justify-between text-[8px] mono text-slate-400 leading-none mb-0.5">
+            <span>DASH</span><span id="dashPct" class="text-sky-300">100%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="dashBar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Story Radio Toast (Non-blocking adventure narrative) -->
+  <div id="storyToast" class="fixed top-24 left-1/2 -translate-x-1/2 z-20 max-w-sm sm:max-w-md w-[92%] glass-strong rounded-2xl px-3.5 py-2.5 border-cyan-400/40 pointer-events-none hidden slide-down">
+    <div class="flex items-start gap-2.5">
+      <div class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 text-xs font-extrabold mono shrink-0">HQ</div>
+      <div class="min-w-0">
+        <div id="storySpeaker" class="text-[9px] mono font-bold text-cyan-300 uppercase tracking-widest">Orbital Control · Dhaka</div>
+        <p id="storyText" class="text-[11px] sm:text-xs text-slate-200 leading-snug mt-0.5"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM HUD: Dual-Thumb Android Controls + Live Minimap -->
+  <footer id="bottomHud" class="fixed safe-bottom safe-left safe-right z-20 flex items-end justify-between gap-2 pointer-events-none hidden">
+    <!-- Left Thumb: Floating Analog Joystick (always great for Android) + optional D-Pad -->
+    <div class="flex items-end gap-2 pointer-events-auto">
+      <div id="joystickZone" class="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full glass border-sky-400/25 flex items-center justify-center touch-none">
+        <div class="absolute inset-3 rounded-full border border-dashed border-slate-500/30"></div>
+        <div id="joystickKnob" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-sky-400/80 to-cyan-500/70 border-2 border-white/60 shadow-lg shadow-sky-500/30 flex items-center justify-center text-[10px] font-bold mono text-slate-950 pointer-events-none">
+          MOVE
+        </div>
+      </div>
+
+      <div id="dpadWrap" class="grid grid-cols-3 gap-1 w-24 pointer-events-auto hidden">
+        <div></div>
+        <button data-dir="up" class="dpad-btn h-7 rounded-lg glass text-[11px] font-bold text-slate-200 active:bg-sky-500/40">&uarr;</button>
+        <div></div>
+        <button data-dir="left" class="dpad-btn h-7 rounded-lg glass text-[11px] font-bold text-slate-200 active:bg-sky-500/40">&larr;</button>
+        <button data-dir="down" class="dpad-btn h-7 rounded-lg glass text-[11px] font-bold text-slate-200 active:bg-sky-500/40">&darr;</button>
+        <button data-dir="right" class="dpad-btn h-7 rounded-lg glass text-[11px] font-bold text-slate-200 active:bg-sky-500/40">&rarr;</button>
+      </div>
+    </div>
+
+    <!-- Center: Interactive Minimap (Tap to open Big Map!) -->
+    <button id="minimapBtn" title="Open Sector Map (M)" class="pointer-events-auto glass rounded-2xl p-1 border-cyan-400/35 hover:border-cyan-300/70 transition active:scale-95 flex flex-col items-center">
+      <canvas id="radarCanvas" width="128" height="96" class="w-[100px] h-[75px] sm:w-[132px] sm:h-[99px] block rounded-xl bg-slate-950/95"></canvas>
+      <span class="text-[8px] mono text-cyan-300 font-bold tracking-wider mt-0.5">TAP MAP [M]</span>
+    </button>
+
+    <!-- Right Thumb: Big Tactile Action Buttons (HOOK, BURST, DASH, FIRE, BRAKE) -->
+    <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
+      <div class="flex items-center gap-1.5">
+        <button id="btnHookTouch" class="touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full glass border-violet-400/70 bg-violet-500/25 text-violet-100 font-extrabold text-[9px] mono glow-violet flex flex-col items-center justify-center leading-tight">
+          <span>HOOK</span>
+          <span class="text-[7px] text-violet-200 font-normal">[E]</span>
+        </button>
+        <button id="btnDashTouch" class="touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full glass border-indigo-400/60 bg-indigo-500/20 text-indigo-100 font-extrabold text-[9px] mono flex flex-col items-center justify-center leading-tight">
+          <span>DASH</span>
+          <span class="text-[7px] text-indigo-300 font-normal">SHIFT</span>
+        </button>
+        <button id="btnFireTouch" class="touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full glass border-amber-400/70 bg-amber-500/25 text-amber-100 font-extrabold text-[9px] mono glow-amber flex flex-col items-center justify-center leading-tight">
+          <span>FIRE</span>
+          <span id="fireModeSub" class="text-[7px] text-amber-200 font-normal">SINGLE</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btnBurstToggle" class="touch-btn h-12 sm:h-13 px-2.5 rounded-2xl glass border-amber-400/45 text-amber-200 font-extrabold text-[9px] mono flex flex-col items-center justify-center leading-tight">
+          <span>BURST</span>
+          <span id="burstStateLbl" class="text-[7px] text-slate-400">OFF [B]</span>
+        </button>
+        <button id="btnBrakeTouch" class="touch-btn w-[112px] sm:w-[132px] h-12 sm:h-13 rounded-2xl bg-gradient-to-r from-cyan-500/35 to-sky-500/35 border-2 border-cyan-400/75 text-cyan-50 font-extrabold text-[11px] mono glow-cyan flex items-center justify-center">
+          <span>HALBACH BRAKE</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- BIG INTERACTIVE SECTOR MAP OVERLAY -->
+  <div id="mapOverlay" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-3 sm:p-6 hidden">
+    <div class="glass-strong glow-sky w-full max-w-4xl rounded-3xl p-4 sm:p-5 flex flex-col gap-3 pop-in max-h-[94vh]">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[10px] mono font-bold uppercase tracking-widest text-cyan-300">Orbital Navigation Chart · 3200 × 2400 km · Zoom <span id="mapZoomLbl">1.0×</span></div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white leading-tight">Earth Sector Map</h2>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btnMapZoomOut" class="glass hover:bg-slate-800 rounded-xl w-8 h-8 font-bold text-base text-cyan-300">&minus;</button>
+          <button id="btnMapZoomIn" class="glass hover:bg-slate-800 rounded-xl w-8 h-8 font-bold text-base text-cyan-300">+</button>
+          <button id="btnMapZoomReset" class="glass hover:bg-slate-800 rounded-xl px-2.5 h-8 text-[10px] font-bold mono text-slate-300">RESET</button>
+          <button id="btnClearWp" class="glass hover:bg-slate-800 rounded-xl px-2.5 h-8 text-[10px] font-bold mono text-slate-300">Clear WP</button>
+          <button id="btnCloseMap" class="rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 px-3 h-8 text-xs font-extrabold mono">CLOSE</button>
+        </div>
+      </div>
+
+      <div class="relative w-full rounded-2xl overflow-hidden border border-cyan-400/30 bg-slate-950">
+        <canvas id="bigMapCanvas" width="960" height="720" class="w-full h-auto block cursor-pointer touch-none"></canvas>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] mono text-slate-300">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></i> You</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></i> Spinning Debris</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></i> Asteroid</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-lime-400 inline-block"></i> Al-Ore</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></i> Mothership</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-fuchsia-400 inline-block"></i> Gate / Waypoint</span>
+        </div>
+        <span class="text-cyan-300">Tap anywhere on map to set a Waypoint</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+    <div class="glass-strong glow-sky max-w-lg w-full rounded-3xl p-5 sm:p-7 text-center border-sky-400/35 pop-in">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-[10px] font-bold uppercase tracking-widest mb-2.5">
+        Adventure Campaign &middot; Burst + Hook &middot; v3.5
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight">
+        HALBACH <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300">RESCUE</span>
+      </h1>
+      <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 mt-1">Orbital Odyssey</p>
+      <p class="text-xs sm:text-sm text-slate-300 mt-3 leading-relaxed">
+        Pilot your <strong class="text-cyan-300">Halbach Halo</strong> across a massive 4-sector Earth orbit map. Detumble runaway satellites, blast incoming <strong class="text-amber-300">asteroids</strong>, dock at the <strong class="text-emerald-300">Mothership</strong>, and recycle <strong class="text-lime-300">aluminum ore</strong> before Kessler Syndrome seals orbit.
+      </p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 my-4 text-left text-[10px]">
+        <div class="rounded-xl bg-slate-900/90 border border-sky-500/30 p-2">
+          <div class="font-bold text-sky-300">S1 · LEO</div>
+          <div class="text-slate-400">Graveyard</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/90 border border-emerald-500/30 p-2">
+          <div class="font-bold text-emerald-300">S2 · Polar</div>
+          <div class="text-slate-400">Relay Drift</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/90 border border-amber-500/30 p-2">
+          <div class="font-bold text-amber-300">S3 · Belt</div>
+          <div class="text-slate-400">Meteors</div>
+        </div>
+        <div class="rounded-xl bg-slate-900/90 border border-rose-500/30 p-2">
+          <div class="font-bold text-rose-300">S4 · Core</div>
+          <div class="text-slate-400">Kessler Storm</div>
+        </div>
+      </div>
+
+      <button id="btnStart" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 via-cyan-300 to-emerald-300 hover:brightness-110 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-cyan-500/30 transition active:scale-95">
+        START ODYSSEY
+      </button>
+
+      <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 mono mt-3 px-1">
+        <span>Hook: E · Burst: B · Map: M</span>
+        <span>Best: <strong id="startBest" class="text-white">0</strong> (S<span id="startBestSector">1</span>)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTOR UPGRADE DRAFT MODAL -->
+  <div id="upgradeOverlay" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 hidden">
+    <div class="glass-strong max-w-xl w-full rounded-3xl p-6 text-center border-cyan-400/45 pop-in">
+      <div id="upgradeHeaderTag" class="text-[11px] font-bold uppercase tracking-widest text-emerald-300 mb-1">Sector Cleared!</div>
+      <h2 class="text-2xl font-extrabold text-white">Upgrade Your Craft</h2>
+      <p id="upgradeSub" class="text-xs text-slate-300 mt-1">Select one Halbach module before entering the next orbital sector.</p>
+      <div id="upgradeChoices" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4 text-left"></div>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="pauseOverlay" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/78 backdrop-blur-sm p-4 hidden">
+    <div class="glass-strong max-w-xs w-full rounded-2xl p-6 text-center border-slate-700 pop-in">
+      <h2 class="text-xl font-extrabold text-white mb-4">Mission Paused</h2>
+      <button id="btnResume" class="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-sm mb-2">Resume</button>
+      <button id="btnPauseMap" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 font-bold text-sm mb-2">Open Big Map</button>
+      <button id="btnPauseRestart" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-semibold text-sm border border-slate-700">Restart Odyssey</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / VICTORY OVERLAY -->
+  <div id="overOverlay" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 hidden">
+    <div class="glass-strong max-w-sm w-full rounded-3xl p-6 text-center border-rose-500/40 pop-in" id="overCard">
+      <div id="overTag" class="text-[11px] font-bold uppercase tracking-widest text-rose-400 mb-1">Kessler Syndrome Triggered</div>
+      <h2 id="overTitle" class="text-2xl font-extrabold text-white">Hull Breached</h2>
+      <div class="grid grid-cols-3 gap-2 my-4 mono text-xs">
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5">
+          <div class="text-[9px] text-slate-400">SCORE</div>
+          <div id="finalScore" class="text-lg font-bold text-sky-300 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5">
+          <div class="text-[9px] text-slate-400">BEST</div>
+          <div id="finalBest" class="text-lg font-bold text-emerald-300 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5">
+          <div class="text-[9px] text-slate-400">SECTOR</div>
+          <div id="finalSector" class="text-lg font-bold text-amber-300 mt-0.5">1</div>
+        </div>
+      </div>
+      <p id="finalSummary" class="text-xs text-slate-300 mb-4"></p>
+      <button id="btnRestart" class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-400 to-emerald-300 text-slate-950 font-black text-sm active:scale-95 transition">
+        Re-Launch Odyssey
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const radar = document.getElementById('radarCanvas');
+      const rctx = radar.getContext('2d');
+      const bigMap = document.getElementById('bigMapCanvas');
+      const bctx = bigMap.getContext('2d');
+
+      // Large Open Orbital World Map (3200 x 2400)
+      const WORLD_W = 3200;
+      const WORLD_H = 2400;
+      const MOTHERSHIP = { x: WORLD_W / 2, y: WORLD_H / 2, r: 68 };
+
+      const SECTORS = [
+        {
+          id: 1, name: 'LEO Graveyard', short: 'S1·LEO',
+          color: '#38bdf8', neb1: 'rgba(14,165,233,0.16)', neb2: 'rgba(56,189,248,0.08)',
+          earthA: '#0c4a6e', earthB: '#0369a1', earthGlow: 'rgba(56,189,248,0.42)',
+          aurora: 'rgba(56,189,248,0.16)',
+          bounds: { x: 0, y: 0, w: WORLD_W / 2, h: WORLD_H / 2 },
+          targetCaptures: 4, astRate: 5.5,
+          intro: 'Welcome to LEO Graveyard! Follow the cyan compass arrow to spinning satellites, hold BRAKE to stop them with eddy currents, and fly close to capture.'
+        },
+        {
+          id: 2, name: 'Polar Drift', short: 'S2·POLAR',
+          color: '#34d399', neb1: 'rgba(16,185,129,0.16)', neb2: 'rgba(139,92,246,0.12)',
+          earthA: '#064e3b', earthB: '#0f766e', earthGlow: 'rgba(52,211,153,0.38)',
+          aurora: 'rgba(52,211,153,0.22)',
+          bounds: { x: WORLD_W / 2, y: 0, w: WORLD_W / 2, h: WORLD_H / 2 },
+          targetCaptures: 5, astRate: 4.4,
+          intro: 'Entering Polar Drift! Fragile Relay Cubes split into shards if bumped. Detumble gently before capture!'
+        },
+        {
+          id: 3, name: 'Asteroid Belt Edge', short: 'S3·BELT',
+          color: '#fbbf24', neb1: 'rgba(245,158,11,0.16)', neb2: 'rgba(180,83,9,0.12)',
+          earthA: '#451a03', earthB: '#78350f', earthGlow: 'rgba(251,191,36,0.35)',
+          aurora: 'rgba(251,191,36,0.16)',
+          bounds: { x: 0, y: WORLD_H / 2, w: WORLD_W / 2, h: WORLD_H / 2 },
+          targetCaptures: 6, astRate: 3.0,
+          intro: 'Meteor shower detected! Shoot incoming asteroids with your plasma laser (FIRE) so they do not shatter satellites.'
+        },
+        {
+          id: 4, name: 'Kessler Core', short: 'S4·CORE',
+          color: '#f43f5e', neb1: 'rgba(244,63,94,0.18)', neb2: 'rgba(168,85,247,0.14)',
+          earthA: '#4c0519', earthB: '#881337', earthGlow: 'rgba(244,63,94,0.40)',
+          aurora: 'rgba(244,63,94,0.20)',
+          bounds: { x: WORLD_W / 2, y: WORLD_H / 2, w: WORLD_W / 2, h: WORLD_H / 2 },
+          targetCaptures: 7, astRate: 2.4,
+          intro: 'Final Sector: Kessler Core! Clear the runaway satellites and recycle aluminum ore at the Mothership to save Earth orbit!'
+        }
+      ];
+
+      let W = 0, H = 0, DPR = 1;
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth; H = window.innerHeight;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      // Persistent High Score
+      let bestScore = 0, bestSector = 1;
+      try {
+        bestScore = parseInt(localStorage.getItem('halbach3_best') || '0', 10) || 0;
+        bestSector = parseInt(localStorage.getItem('halbach3_sector') || '1', 10) || 1;
+      } catch (_) {}
+      document.getElementById('startBest').textContent = bestScore;
+      document.getElementById('startBestSector').textContent = bestSector;
+
+      // ================== WEB AUDIO + HAPTICS ==================
+      let audioCtx = null, muted = false;
+      function ensureAudio() {
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+      function sfx(freq, dur, type, vol, slide) {
+        if (muted || !audioCtx) return;
+        try {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = type || 'sine';
+          o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          if (slide) o.frequency.exponentialRampToValueAtTime(slide, audioCtx.currentTime + dur);
+          g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + dur);
+        } catch (_) {}
+      }
+      function vibe(ms) {
+        try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
+      }
+      document.getElementById('btnMute').addEventListener('click', (e) => {
+        muted = !muted;
+        e.target.textContent = muted ? 'OFF' : 'SFX';
+      });
+
+      // ================== COSMOS ASSETS (3-LAYER STARS + NEBULA PUFFS) ==================
+      const starColors = ['#ffffff', '#bae6fd', '#e0f2fe', '#fef08a', '#f5d0fe'];
+      const starsFar = Array.from({ length: 180 }, () => ({
+        x: Math.random() * WORLD_W, y: Math.random() * WORLD_H,
+        r: Math.random() * 1.3 + 0.4, a: Math.random() * 0.45 + 0.18,
+        c: starColors[Math.floor(Math.random() * starColors.length)]
+      }));
+      const starsMid = Array.from({ length: 120 }, () => ({
+        x: Math.random() * WORLD_W, y: Math.random() * WORLD_H,
+        r: Math.random() * 1.8 + 0.8, a: Math.random() * 0.55 + 0.25,
+        c: starColors[Math.floor(Math.random() * starColors.length)], ph: Math.random() * 6.28
+      }));
+      const starsNear = Array.from({ length: 65 }, () => ({
+        x: Math.random() * WORLD_W, y: Math.random() * WORLD_H,
+        r: Math.random() * 2.4 + 1.0, a: Math.random() * 0.65 + 0.3,
+        c: '#e0f2fe', ph: Math.random() * 6.28
+      }));
+      const nebulaClouds = Array.from({ length: 18 }, (_, idx) => {
+        const s = SECTORS[idx % 4];
+        return {
+          x: s.bounds.x + Math.random() * s.bounds.w,
+          y: s.bounds.y + Math.random() * s.bounds.h,
+          r: 260 + Math.random() * 240,
+          c: idx % 2 === 0 ? s.neb1 : s.neb2
+        };
+      });
+
+      // ================== GAME CONFIG ==================
+      const ARRAY_STATS = {
+        halbach: { power: 3.6, drain: 4.5, leak: 12, flux: 410, color: '#38bdf8', glow: 'rgba(56,189,248,0.36)' },
+        alternating: { power: 1.15, drain: 19.0, leak: 48, flux: 145, color: '#fbbf24', glow: 'rgba(251,191,36,0.30)' },
+        uniform: { power: 0.4, drain: 28.0, leak: 76, flux: 68, color: '#f87171', glow: 'rgba(248,113,113,0.28)' }
+      };
+      const RANKS = [
+        { min: 0, name: 'ROOKIE' }, { min: 600, name: 'PILOT' },
+        { min: 1500, name: 'SPECIALIST' }, { min: 2800, name: 'COMMANDER' }, { min: 4500, name: 'LEGEND' }
+      ];
+      function getRank(sc) { let r = RANKS[0].name; RANKS.forEach(rk => { if (sc >= rk.min) r = rk.name; }); return r; }
+
+      const UPGRADE_POOL = [
+        { id: 'n52', title: 'N52 Halbach Core', desc: '+30% eddy-current braking torque across all arrays.', color: 'text-cyan-300', apply: g => { g.brakeMult *= 1.30; } },
+        { id: 'cap', title: '470µF Super-Cap', desc: '+35% faster Shield & Dash energy recharge.', color: 'text-indigo-300', apply: g => { g.regenMult *= 1.35; } },
+        { id: 'wide', title: 'Wide-Span Halo', desc: '+24% wider contactless magnetic braking radius.', color: 'text-sky-300', apply: g => { g.haloRange = Math.min(220, Math.round(g.haloRange * 1.24)); } },
+        { id: 'laser', title: 'Twin Plasma Pulse', desc: 'Faster fire rate & heavier asteroid blast shots.', color: 'text-amber-300', apply: g => { g.fireRateMult *= 1.35; g.laserDmg += 1; } },
+        { id: 'hull', title: 'Alu-Alloy Armor', desc: 'Restore +1 Hull heart (max 5) & full Shield.', color: 'text-emerald-300', apply: g => { g.hull = Math.min(5, g.hull + 1); g.shield = 100; } }
+      ];
+
+      const game = {
+        phase: 'START', // START | PLAYING | MAP | UPGRADE | PAUSED | OVER | VICTORY
+        prevPhase: 'PLAYING',
+        score: 0,
+        sectorIdx: 0,
+        sectorCaptures: 0,
+        totalCaptured: 0,
+        hull: 3,
+        shield: 100,
+        dashEnergy: 100,
+        dashTimer: 0,
+        combo: 0,
+        comboTimer: 0,
+        hitstop: 0,
+        shake: 0,
+        arrayMode: 'halbach',
+        brakeMult: 1.0,
+        regenMult: 1.0,
+        haloRange: 132,
+        fireRateMult: 1.0,
+        laserDmg: 1,
+        burstMode: false,
+        burstQueue: 0,
+        burstTimer: 0,
+        hookCd: 0,
+        hook: null,
+        flashTimer: 0,
+        liveFlux: 0,
+        liveTorque: 0,
+        braking: false,
+        humCd: 0,
+        fireCd: 0,
+        asteroidTimer: 3.0,
+        recycleKg: 0,
+        recycleMeter: 0,
+        repairTimer: 0,
+        gate: null, // {x, y, r} opens once sectorCaptures >= targetCaptures
+        waypoint: null, // {x, y} set by tapping Big Map
+        storyTimer: 0,
+        player: {
+          x: MOTHERSHIP.x - 160, y: MOTHERSHIP.y - 160,
+          vx: 0, vy: 0, r: 22, angle: -Math.PI / 4,
+          trail: [], thrust: 0, muzzleFlash: 0
+        },
+        cam: { x: MOTHERSHIP.x - 160, y: MOTHERSHIP.y - 160 },
+        sats: [],
+        asteroids: [],
+        lasers: [],
+        salvage: [],
+        particles: [],
+        rings: [],
+        floats: [],
+        gyroOn: false,
+        gyroX: 0,
+        gyroY: 0,
+        joy: { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 },
+        padVisible: false,
+        keys: {}
+      };
+
+      function currentSector() { return SECTORS[Math.min(game.sectorIdx, SECTORS.length - 1)]; }
+
+      function showStory(text, speaker, dur) {
+        const toast = document.getElementById('storyToast');
+        document.getElementById('storySpeaker').textContent = speaker || 'Orbital Control · Dhaka';
+        document.getElementById('storyText').textContent = text;
+        toast.classList.remove('hidden');
+        game.storyTimer = dur || 6.5;
+      }
+
+      function setArrayMode(m) {
+        game.arrayMode = m;
+        document.querySelectorAll('.arr-pill').forEach(b => {
+          const act = b.dataset.arr === m;
+          b.className = act
+            ? 'arr-pill px-1.5 sm:px-2 py-1 rounded-lg bg-sky-500/30 text-sky-200 font-bold transition'
+            : 'arr-pill px-1.5 sm:px-2 py-1 rounded-lg text-slate-400 hover:text-white transition';
+        });
+      }
+      document.querySelectorAll('.arr-pill').forEach(b => {
+        b.addEventListener('click', () => { ensureAudio(); setArrayMode(b.dataset.arr); });
+      });
+
+      function spawnSat(kind, x, y, sectorNum) {
+        const isHeavy = kind === 'heavy';
+        const isFragile = kind === 'fragile';
+        const isShard = kind === 'shard';
+        const baseRpm = isHeavy ? (160 + sectorNum * 20) : (isShard ? (220 + sectorNum * 15) : (125 + sectorNum * 22));
+        return {
+          kind, x, y,
+          vx: (Math.random() - 0.5) * (isHeavy ? 26 : (isShard ? 86 : 44) + sectorNum * 6),
+          vy: (Math.random() - 0.5) * (isHeavy ? 26 : (isShard ? 86 : 44) + sectorNum * 6),
+          r: isHeavy ? 30 : (isShard ? 14 : (isFragile ? 20 : 24)),
+          inertia: isHeavy ? 1.85 : (isShard ? 0.55 : 1.0),
+          rpm: baseRpm + Math.random() * 50,
+          maxRpm: baseRpm + 50,
+          pts: isHeavy ? 260 : (isShard ? 95 : (isFragile ? 170 : 130)),
+          angle: Math.random() * Math.PI * 2,
+          eddyGlow: 0,
+          hitCd: 0
+        };
+      }
+
+      function populateSector(sectorIdx) {
+        const sec = SECTORS[sectorIdx];
+        const b = sec.bounds;
+        game.sats = [];
+        game.gate = null;
+        game.sectorCaptures = 0;
+        const totalSpawn = sec.targetCaptures + 2;
+        for (let i = 0; i < totalSpawn; i++) {
+          let x = b.x + 150 + Math.random() * (b.w - 300);
+          let y = b.y + 150 + Math.random() * (b.h - 300);
+          if (Math.hypot(x - MOTHERSHIP.x, y - MOTHERSHIP.y) < 170) x -= 220;
+          if (Math.hypot(x - game.player.x, y - game.player.y) < 200) y = Math.min(b.y + b.h - 160, y + 260);
+          let kind = 'standard';
+          if (sectorIdx >= 1 && i % 3 === 1) kind = 'fragile';
+          if (sectorIdx >= 2 && i % 3 === 2) kind = 'heavy';
+          if (sectorIdx === 3 && i === 0) kind = 'heavy';
+          game.sats.push(spawnSat(kind, x, y, sec.id));
+        }
+        // Scatter a few ambient asteroids inside Sector 3 & 4
+        const initAst = sectorIdx >= 2 ? 5 : 2;
+        for (let k = 0; k < initAst; k++) {
+          spawnAsteroid(b.x + 140 + Math.random() * (b.w - 280), b.y + 140 + Math.random() * (b.h - 280));
+        }
+        // Scatter bonus salvage crates in the sector for adventure exploration
+        for (let m = 0; m < 3; m++) {
+          dropSalvage(b.x + 180 + Math.random() * (b.w - 360), b.y + 180 + Math.random() * (b.h - 360), 35, true);
+        }
+        showStory(sec.intro, `Sector ${sec.id} · ${sec.name}`, 7.0);
+      }
+
+      function spawnAsteroid(optX, optY) {
+        let x = optX, y = optY;
+        if (typeof x !== 'number') {
+          const angSpawn = Math.random() * Math.PI * 2;
+          const distSpawn = Math.max(W, H) * 0.68 + 120;
+          x = Math.max(80, Math.min(WORLD_W - 80, game.player.x + Math.cos(angSpawn) * distSpawn));
+          y = Math.max(80, Math.min(WORLD_H - 80, game.player.y + Math.sin(angSpawn) * distSpawn));
+        }
+        const ang = Math.atan2(game.player.y - y + (Math.random() - 0.5) * 280, game.player.x - x + (Math.random() - 0.5) * 280);
+        const spd = 75 + game.sectorIdx * 18 + Math.random() * 45;
+        const r = 16 + Math.random() * 14;
+        const verts = [];
+        const n = 8;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          verts.push({ a, rr: r * (0.76 + Math.random() * 0.34) });
+        }
+        game.asteroids.push({
+          x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          r, hp: r > 23 ? 2 : 1, maxHp: r > 23 ? 2 : 1,
+          angle: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 2.4,
+          verts
+        });
+      }
+
+      function dropSalvage(x, y, kg, persistent) {
+        game.salvage.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 55,
+          vy: (Math.random() - 0.5) * 55,
+          kg,
+          life: persistent ? 60.0 : 18.0
+        });
+      }
+
+      function burst(x, y, color, n, spd) {
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = (Math.random() * 0.72 + 0.28) * spd;
+          game.particles.push({
+            x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+            life: 0.4 + Math.random() * 0.4, max: 0.8, c: color,
+            r: Math.random() * 3.0 + 1.2
+          });
+        }
+      }
+      function shockRing(x, y, color, maxR) {
+        game.rings.push({ x, y, r: 8, maxR, c: color, life: 0.48, max: 0.48 });
+      }
+      function floatText(x, y, txt, color) {
+        game.floats.push({ x, y, txt, c: color, life: 1.15 });
+      }
+
+      function updateHud() {
+        const sec = currentSector();
+        document.getElementById('hudScore').textContent = game.score;
+        document.getElementById('hudSector').textContent = `${sec.id}/4`;
+        document.getElementById('hudRecycleKg').textContent = `${game.recycleKg}kg`;
+        const rk = document.getElementById('hudRank'); if (rk) rk.textContent = getRank(game.score);
+        const tf = document.getElementById('telFlux'); if (tf) tf.textContent = `${Math.round(game.liveFlux)} mT`;
+        const tt = document.getElementById('telTorque'); if (tt) tt.textContent = `${Math.round(game.liveTorque)} mN·m`;
+        const tl = document.getElementById('telLeak'); if (tl) tl.textContent = `${ARRAY_STATS[game.arrayMode].leak}%`;
+        document.getElementById('hudHull').textContent = '♥'.repeat(Math.max(0, game.hull)) + '♡'.repeat(Math.max(0, 5 - game.hull));
+        document.getElementById('shieldPct').textContent = Math.round(game.shield) + '%';
+        document.getElementById('shieldBar').style.width = Math.max(0, game.shield) + '%';
+        document.getElementById('dashPct').textContent = Math.round(game.dashEnergy) + '%';
+        document.getElementById('dashBar').style.width = Math.max(0, game.dashEnergy) + '%';
+        document.getElementById('sectorDot').style.background = sec.color;
+        document.getElementById('hudSectorName').textContent = `Sector ${sec.id} · ${sec.name}`;
+        document.getElementById('hudObjective').textContent = game.gate
+          ? 'Warp Gate OPEN! Follow the magenta arrow'
+          : `Stabilize ${game.sectorCaptures}/${sec.targetCaptures} satellites`;
+        const cb = document.getElementById('comboBadge');
+        if (game.combo >= 2 && game.comboTimer > 0) {
+          cb.classList.remove('hidden');
+          document.getElementById('hudCombo').textContent = Math.min(5, game.combo);
+        } else {
+          cb.classList.add('hidden');
+        }
+      }
+
+      function triggerDash() {
+        if (game.phase !== 'PLAYING' || game.dashEnergy < 30) return;
+        game.dashEnergy -= 30;
+        game.dashTimer = 0.24;
+        const a = game.player.angle;
+        game.player.vx += Math.cos(a) * 680;
+        game.player.vy += Math.sin(a) * 680;
+        shockRing(game.player.x, game.player.y, '#818cf8', 58);
+        burst(game.player.x, game.player.y, '#a5b4fc', 10, 140);
+        sfx(240, 0.16, 'triangle', 0.08, 720);
+        vibe(25);
+      }
+
+      function spawnLaserShot(spreadAng) {
+        game.player.muzzleFlash = 0.08;
+        const a = game.player.angle + (spreadAng || 0);
+        const offsets = game.laserDmg >= 2 ? [-9, 9] : [0];
+        offsets.forEach(off => {
+          const ox = -Math.sin(a) * off, oy = Math.cos(a) * off;
+          game.lasers.push({
+            x: game.player.x + Math.cos(a) * 22 + ox,
+            y: game.player.y + Math.sin(a) * 22 + oy,
+            vx: Math.cos(a) * 790,
+            vy: Math.sin(a) * 790,
+            dmg: game.laserDmg,
+            life: 0.95
+          });
+        });
+      }
+
+      function fireLaser() {
+        if (game.phase !== 'PLAYING' || game.fireCd > 0) return;
+        if (game.burstMode) {
+          game.fireCd = 0.44 / game.fireRateMult;
+          game.burstQueue = 3;
+          game.burstTimer = 0;
+        } else {
+          game.fireCd = 0.19 / game.fireRateMult;
+          spawnLaserShot(0);
+          sfx(760, 0.09, 'square', 0.035, 220);
+          vibe(10);
+        }
+      }
+
+      function toggleBurstMode() {
+        game.burstMode = !game.burstMode;
+        const btn = document.getElementById('btnBurstToggle');
+        document.getElementById('burstStateLbl').textContent = game.burstMode ? 'ON [B]' : 'OFF [B]';
+        document.getElementById('fireModeSub').textContent = game.burstMode ? 'BURST×3' : 'SINGLE';
+        btn.classList.toggle('bg-amber-500/30', game.burstMode);
+        btn.classList.toggle('border-amber-300', game.burstMode);
+        showStory(game.burstMode ? 'BURST FIRE armed: fires rapid 3-round plasma volleys!' : 'Switched to SINGLE precision laser.', 'Weapons', 2.0);
+        sfx(game.burstMode ? 620 : 440, 0.08, 'triangle', 0.05);
+      }
+
+      function shootHook() {
+        if (game.phase !== 'PLAYING' || game.hook || game.hookCd > 0) return;
+        // Slight smart aim-assist toward nearest satellite or salvage in front
+        let aimA = game.player.angle;
+        let bestScore = Infinity;
+        game.sats.forEach(s => {
+          const d = Math.hypot(s.x - game.player.x, s.y - game.player.y);
+          if (d < 360 && d < bestScore) { bestScore = d; aimA = Math.atan2(s.y - game.player.y, s.x - game.player.x); }
+        });
+        if (bestScore === Infinity) {
+          game.salvage.forEach(sv => {
+            const d = Math.hypot(sv.x - game.player.x, sv.y - game.player.y);
+            if (d < 320 && d < bestScore) { bestScore = d; aimA = Math.atan2(sv.y - game.player.y, sv.x - game.player.x); }
+          });
+        }
+        game.hook = {
+          state: 'OUT', // OUT | PULL_SAT | PULL_SV | RETURN
+          x: game.player.x + Math.cos(aimA) * 20,
+          y: game.player.y + Math.sin(aimA) * 20,
+          vx: Math.cos(aimA) * 760,
+          vy: Math.sin(aimA) * 760,
+          dist: 0,
+          target: null
+        };
+        game.hookCd = 0.5;
+        sfx(480, 0.14, 'triangle', 0.07, 190);
+        vibe(16);
+      }
+
+      function openGate() {
+        const sec = currentSector();
+        const b = sec.bounds;
+        game.gate = {
+          x: b.x + b.w / 2,
+          y: b.y + b.h / 2
+        };
+        if (Math.hypot(game.gate.x - game.player.x, game.gate.y - game.player.y) < 150) {
+          game.gate.x = Math.min(b.x + b.w - 180, game.gate.x + 220);
+        }
+        shockRing(game.gate.x, game.gate.y, '#e879f9', 110);
+        sfx(520, 0.35, 'triangle', 0.09, 960);
+        showStory(
+          game.sectorIdx === 3
+            ? 'Final Warp Gate online! Enter the glowing portal to complete the Orbital Odyssey.'
+            : `Sector ${sec.id} cleared! Follow the magenta arrow to the Warp Gate to jump to Sector ${sec.id + 1}.`,
+          'Warp Gate Online', 6.5
+        );
+      }
+
+      function openUpgradeDraft() {
+        if (game.sectorIdx >= SECTORS.length - 1) {
+          endGame(true);
+          return;
+        }
+        game.phase = 'UPGRADE';
+        const shuffled = [...UPGRADE_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+        const wrap = document.getElementById('upgradeChoices');
+        wrap.innerHTML = '';
+        document.getElementById('upgradeHeaderTag').textContent = `Sector ${game.sectorIdx + 1} Cleared!`;
+        shuffled.forEach(up => {
+          const btn = document.createElement('button');
+          btn.className = 'glass rounded-2xl p-4 hover:border-cyan-400/75 hover:bg-slate-800/85 transition text-left flex flex-col gap-1 active:scale-95';
+          btn.innerHTML = `<div class="text-sm font-extrabold ${up.color}">${up.title}</div><div class="text-[11px] text-slate-300 leading-snug">${up.desc}</div>`;
+          btn.addEventListener('click', () => {
+            up.apply(game);
+            document.getElementById('upgradeOverlay').classList.add('hidden');
+            game.sectorIdx += 1;
+            const nextSec = currentSector();
+            game.player.x = nextSec.bounds.x + nextSec.bounds.w * 0.5;
+            game.player.y = nextSec.bounds.y + nextSec.bounds.h * 0.5;
+            game.cam.x = game.player.x; game.cam.y = game.player.y;
+            game.shield = 100; game.dashEnergy = 100;
+            game.phase = 'PLAYING';
+            populateSector(game.sectorIdx);
+            floatText(game.player.x, game.player.y - 40, `SECTOR ${nextSec.id}: ${nextSec.name.toUpperCase()}`, nextSec.color);
+            sfx(420, 0.28, 'triangle', 0.1, 880);
+            updateHud();
+          });
+          wrap.appendChild(btn);
+        });
+        document.getElementById('upgradeOverlay').classList.remove('hidden');
+      }
+
+      function startGame() {
+        ensureAudio();
+        game.phase = 'PLAYING';
+        game.score = 0; game.sectorIdx = 0; game.sectorCaptures = 0; game.totalCaptured = 0;
+        game.hull = 3; game.shield = 100; game.dashEnergy = 100;
+        game.combo = 0; game.comboTimer = 0;
+        game.brakeMult = 1.0; game.regenMult = 1.0; game.haloRange = 132;
+        game.fireRateMult = 1.0; game.laserDmg = 1;
+        game.recycleKg = 0; game.recycleMeter = 0;
+        game.waypoint = null; game.gate = null; game.hook = null; game.burstQueue = 0; game.flashTimer = 0;
+        game.asteroids = []; game.lasers = []; game.salvage = [];
+        game.particles = []; game.rings = []; game.floats = [];
+        game.player.x = SECTORS[0].bounds.w * 0.52;
+        game.player.y = SECTORS[0].bounds.h * 0.52;
+        game.player.vx = 0; game.player.vy = 0; game.player.trail = [];
+        game.cam.x = game.player.x; game.cam.y = game.player.y;
+        setArrayMode('halbach');
+        populateSector(0);
+        updateHud();
+        document.getElementById('startOverlay').classList.add('hidden');
+        document.getElementById('overOverlay').classList.add('hidden');
+        document.getElementById('pauseOverlay').classList.add('hidden');
+        document.getElementById('upgradeOverlay').classList.add('hidden');
+        document.getElementById('mapOverlay').classList.add('hidden');
+        document.getElementById('topHud').classList.remove('hidden');
+        document.getElementById('bottomHud').classList.remove('hidden');
+        sfx(320, 0.22, 'triangle', 0.08, 680);
+      }
+
+      function endGame(victory) {
+        game.phase = victory ? 'VICTORY' : 'OVER';
+        if (game.score > bestScore) {
+          bestScore = game.score; bestSector = Math.max(bestSector, game.sectorIdx + 1);
+          try {
+            localStorage.setItem('halbach3_best', String(bestScore));
+            localStorage.setItem('halbach3_sector', String(bestSector));
+          } catch (_) {}
+        }
+        document.getElementById('overTag').textContent = victory ? 'Earth Orbit Saved!' : 'Kessler Syndrome Triggered';
+        document.getElementById('overTag').className = victory
+          ? 'text-[11px] font-bold uppercase tracking-widest text-emerald-300 mb-1'
+          : 'text-[11px] font-bold uppercase tracking-widest text-rose-400 mb-1';
+        document.getElementById('overTitle').textContent = victory ? 'Odyssey Complete' : 'Hull Breached';
+        document.getElementById('overCard').className = victory
+          ? 'glass-strong max-w-sm w-full rounded-3xl p-6 text-center border-emerald-400/50 pop-in'
+          : 'glass-strong max-w-sm w-full rounded-3xl p-6 text-center border-rose-500/40 pop-in';
+        document.getElementById('finalScore').textContent = game.score;
+        document.getElementById('finalBest').textContent = bestScore;
+        document.getElementById('finalSector').textContent = `${game.sectorIdx + 1}/4`;
+        document.getElementById('finalSummary').textContent = `Stabilized ${game.totalCaptured} satellites and recycled ${game.recycleKg} kg of aluminum ore across ${game.sectorIdx + 1} orbital sectors.`;
+        document.getElementById('overOverlay').classList.remove('hidden');
+        sfx(victory ? 520 : 180, 0.45, victory ? 'triangle' : 'sawtooth', 0.1, victory ? 920 : 52);
+      }
+
+      function togglePause() {
+        if (game.phase === 'PLAYING') {
+          game.phase = 'PAUSED';
+          document.getElementById('pauseOverlay').classList.remove('hidden');
+        } else if (game.phase === 'PAUSED') {
+          game.phase = 'PLAYING';
+          document.getElementById('pauseOverlay').classList.add('hidden');
+        }
+      }
+
+      function openBigMap() {
+        if (game.phase === 'PLAYING' || game.phase === 'PAUSED') {
+          game.prevPhase = 'PLAYING';
+          game.phase = 'MAP';
+          document.getElementById('pauseOverlay').classList.add('hidden');
+          document.getElementById('mapOverlay').classList.remove('hidden');
+          drawBigMap();
+        } else if (game.phase === 'MAP') {
+          closeBigMap();
+        }
+      }
+      function closeBigMap() {
+        if (game.phase === 'MAP') {
+          document.getElementById('mapOverlay').classList.add('hidden');
+          game.phase = 'PLAYING';
+        }
+      }
+
+      // UI Button Bindings
+      document.getElementById('btnStart').addEventListener('click', startGame);
+      document.getElementById('btnRestart').addEventListener('click', startGame);
+      document.getElementById('btnPauseRestart').addEventListener('click', startGame);
+      document.getElementById('btnPause').addEventListener('click', togglePause);
+      document.getElementById('btnResume').addEventListener('click', togglePause);
+      document.getElementById('btnMapToggle').addEventListener('click', openBigMap);
+      document.getElementById('minimapBtn').addEventListener('click', openBigMap);
+      document.getElementById('btnPauseMap').addEventListener('click', openBigMap);
+      document.getElementById('btnCloseMap').addEventListener('click', closeBigMap);
+      document.getElementById('btnClearWp').addEventListener('click', () => { game.waypoint = null; drawBigMap(); });
+
+      // Zoomable & Pannable Big Map
+      const mapView = { zoom: 1.0, cx: WORLD_W / 2, cy: WORLD_H / 2, dragging: false, moved: false, lx: 0, ly: 0 };
+      function setMapZoom(z) {
+        mapView.zoom = Math.max(1.0, Math.min(3.5, z));
+        document.getElementById('mapZoomLbl').textContent = mapView.zoom.toFixed(1) + '×';
+        const vw = WORLD_W / mapView.zoom, vh = WORLD_H / mapView.zoom;
+        mapView.cx = Math.max(vw / 2, Math.min(WORLD_W - vw / 2, mapView.cx));
+        mapView.cy = Math.max(vh / 2, Math.min(WORLD_H - vh / 2, mapView.cy));
+        drawBigMap();
+      }
+      document.getElementById('btnMapZoomIn').addEventListener('click', () => setMapZoom(mapView.zoom + 0.5));
+      document.getElementById('btnMapZoomOut').addEventListener('click', () => setMapZoom(mapView.zoom - 0.5));
+      document.getElementById('btnMapZoomReset').addEventListener('click', () => { mapView.cx = WORLD_W / 2; mapView.cy = WORLD_H / 2; setMapZoom(1.0); });
+      bigMap.addEventListener('wheel', (e) => { e.preventDefault(); setMapZoom(mapView.zoom + (e.deltaY > 0 ? -0.35 : 0.35)); }, { passive: false });
+      bigMap.addEventListener('pointerdown', (e) => {
+        mapView.dragging = true; mapView.moved = false; mapView.lx = e.clientX; mapView.ly = e.clientY;
+        try { bigMap.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      bigMap.addEventListener('pointermove', (e) => {
+        if (!mapView.dragging) return;
+        const dx = e.clientX - mapView.lx, dy = e.clientY - mapView.ly;
+        if (Math.hypot(dx, dy) > 4) mapView.moved = true;
+        if (mapView.zoom > 1.01) {
+          const rect = bigMap.getBoundingClientRect();
+          const vw = WORLD_W / mapView.zoom, vh = WORLD_H / mapView.zoom;
+          mapView.cx = Math.max(vw / 2, Math.min(WORLD_W - vw / 2, mapView.cx - (dx / rect.width) * vw));
+          mapView.cy = Math.max(vh / 2, Math.min(WORLD_H - vh / 2, mapView.cy - (dy / rect.height) * vh));
+          drawBigMap();
+        }
+        mapView.lx = e.clientX; mapView.ly = e.clientY;
+      });
+      bigMap.addEventListener('pointerup', (e) => {
+        if (!mapView.dragging) return;
+        mapView.dragging = false;
+        if (!mapView.moved) {
+          const rect = bigMap.getBoundingClientRect();
+          const vw = WORLD_W / mapView.zoom, vh = WORLD_H / mapView.zoom;
+          const wx = (mapView.cx - vw / 2) + ((e.clientX - rect.left) / rect.width) * vw;
+          const wy = (mapView.cy - vh / 2) + ((e.clientY - rect.top) / rect.height) * vh;
+          game.waypoint = { x: Math.max(80, Math.min(WORLD_W - 80, wx)), y: Math.max(80, Math.min(WORLD_H - 80, wy)) };
+          sfx(580, 0.1, 'sine', 0.06, 860); vibe(15); drawBigMap();
+        }
+      });
+
+      // Touch Action Buttons
+      const btnBrakeTouch = document.getElementById('btnBrakeTouch');
+      btnBrakeTouch.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); ensureAudio(); game.braking = true; vibe(12); });
+      const stopBrake = () => { game.braking = false; };
+      btnBrakeTouch.addEventListener('pointerup', stopBrake);
+      btnBrakeTouch.addEventListener('pointercancel', stopBrake);
+      btnBrakeTouch.addEventListener('pointerleave', stopBrake);
+      document.getElementById('btnDashTouch').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); ensureAudio(); triggerDash(); });
+      document.getElementById('btnFireTouch').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); ensureAudio(); fireLaser(); });
+      document.getElementById('btnHookTouch').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); ensureAudio(); shootHook(); });
+      document.getElementById('btnBurstToggle').addEventListener('click', (e) => { e.stopPropagation(); ensureAudio(); toggleBurstMode(); });
+      canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); fireLaser(); });
+
+      // Floating Analog Virtual Joystick (Android friendly)
+      const joyZone = document.getElementById('joystickZone');
+      const joyKnob = document.getElementById('joystickKnob');
+      const maxJoyR = 42;
+      function updateJoy(cx, cy) {
+        const dx = cx - game.joy.ox;
+        const dy = cy - game.joy.oy;
+        const d = Math.hypot(dx, dy);
+        const clamp = Math.min(d, maxJoyR);
+        const ang = Math.atan2(dy, dx);
+        const kx = Math.cos(ang) * clamp;
+        const ky = Math.sin(ang) * clamp;
+        joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+        game.joy.dx = kx / maxJoyR;
+        game.joy.dy = ky / maxJoyR;
+      }
+      joyZone.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault(); ensureAudio();
+        const r = joyZone.getBoundingClientRect();
+        game.joy.active = true; game.joy.id = e.pointerId;
+        game.joy.ox = r.left + r.width / 2;
+        game.joy.oy = r.top + r.height / 2;
+        try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+        updateJoy(e.clientX, e.clientY);
+      });
+      joyZone.addEventListener('pointermove', (e) => {
+        if (!game.joy.active || e.pointerId !== game.joy.id) return;
+        e.preventDefault();
+        updateJoy(e.clientX, e.clientY);
+      });
+      function endJoy(e) {
+        if (game.joy.active && (e.pointerId === game.joy.id || e.type === 'pointercancel')) {
+          game.joy.active = false; game.joy.id = null; game.joy.dx = 0; game.joy.dy = 0;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+      }
+      joyZone.addEventListener('pointerup', endJoy);
+      joyZone.addEventListener('pointercancel', endJoy);
+
+      // Optional D-Pad Toggle
+      const dpadKeys = { up: 'arrowup', down: 'arrowdown', left: 'arrowleft', right: 'arrowright' };
+      document.querySelectorAll('.dpad-btn').forEach(btn => {
+        const k = dpadKeys[btn.dataset.dir];
+        const on = (e) => { e.stopPropagation(); e.preventDefault(); ensureAudio(); game.keys[k] = true; };
+        const off = (e) => { e.stopPropagation(); game.keys[k] = false; };
+        btn.addEventListener('pointerdown', on);
+        btn.addEventListener('pointerup', off);
+        btn.addEventListener('pointerleave', off);
+        btn.addEventListener('pointercancel', off);
+      });
+      document.getElementById('btnPadToggle').addEventListener('click', (e) => {
+        game.padVisible = !game.padVisible;
+        document.getElementById('dpadWrap').classList.toggle('hidden', !game.padVisible);
+        e.target.classList.toggle('text-sky-300', game.padVisible);
+      });
+
+      // Gyroscope (DeviceOrientationEvent) tilt-to-steer with iOS permission support
+      function handleOrient(e) {
+        if (!game.gyroOn) return;
+        const gx = typeof e.gamma === 'number' ? e.gamma : 0;
+        const gy = typeof e.beta === 'number' ? (e.beta - 35) : 0;
+        game.gyroX = Math.max(-1, Math.min(1, gx / 24));
+        game.gyroY = Math.max(-1, Math.min(1, gy / 24));
+      }
+      document.getElementById('btnGyro').addEventListener('click', async (e) => {
+        if (!('DeviceOrientationEvent' in window)) {
+          showStory('No gyroscope sensor detected on this device. Use the on-screen Joystick or WASD keys!', 'Input Info', 3.5);
+          return;
+        }
+        if (!game.gyroOn) {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            try {
+              const res = await DeviceOrientationEvent.requestPermission();
+              if (res !== 'granted') {
+                showStory('Gyroscope permission was denied.', 'Input Info', 3.5);
+                return;
+              }
+            } catch (_) { return; }
+          }
+          game.gyroOn = true;
+          window.addEventListener('deviceorientation', handleOrient);
+          e.target.textContent = 'GYRO ON';
+          e.target.classList.add('text-emerald-300', 'border-emerald-400/50');
+          showStory('Gyroscope active! Tilt your phone to pilot the craft.', 'Gyro Calibrated', 3.2);
+        } else {
+          game.gyroOn = false; game.gyroX = 0; game.gyroY = 0;
+          window.removeEventListener('deviceorientation', handleOrient);
+          e.target.textContent = 'GYRO';
+          e.target.classList.remove('text-emerald-300', 'border-emerald-400/50');
+        }
+      });
+
+      // Desktop Canvas Aim & Brake
+      let mouseAim = false, mouseX = 0, mouseY = 0;
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'mouse' && game.phase === 'PLAYING') {
+          mouseAim = true; mouseX = e.clientX; mouseY = e.clientY;
+        }
+      });
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button === 0 && game.phase === 'PLAYING') {
+          ensureAudio(); game.braking = true;
+        }
+      });
+      window.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'mouse') game.braking = false;
+      });
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        game.keys[k] = true;
+        if (k === ' ') { e.preventDefault(); game.braking = true; }
+        if (k === 'shift') triggerDash();
+        if (k === 'f') fireLaser();
+        if (k === 'e') shootHook();
+        if (k === 'b') toggleBurstMode();
+        if (k === 'm') openBigMap();
+        if (k === '1') setArrayMode('halbach');
+        if (k === '2') setArrayMode('alternating');
+        if (k === '3') setArrayMode('uniform');
+        if (k === 'p' || k === 'escape') {
+          if (game.phase === 'MAP') closeBigMap();
+          else togglePause();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        game.keys[k] = false;
+        if (k === ' ') game.braking = false;
+      });
+
+      // ================== MAP RENDERERS ==================
+      function drawMinimap() {
+        const rw = radar.width, rh = radar.height;
+        const sx = rw / WORLD_W, sy = rh / WORLD_H;
+        rctx.clearRect(0, 0, rw, rh);
+
+        // Sector quadrants
+        SECTORS.forEach((sec, idx) => {
+          rctx.fillStyle = idx === game.sectorIdx ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.5)';
+          rctx.fillRect(sec.bounds.x * sx, sec.bounds.y * sy, sec.bounds.w * sx, sec.bounds.h * sy);
+          rctx.strokeStyle = 'rgba(148,163,184,0.22)';
+          rctx.lineWidth = 1;
+          rctx.strokeRect(sec.bounds.x * sx, sec.bounds.y * sy, sec.bounds.w * sx, sec.bounds.h * sy);
+        });
+
+        // Camera Viewport box
+        rctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        rctx.lineWidth = 1;
+        rctx.strokeRect((game.cam.x - W / 2) * sx, (game.cam.y - H / 2) * sy, W * sx, H * sy);
+
+        // Mothership
+        rctx.fillStyle = '#34d399';
+        rctx.beginPath(); rctx.arc(MOTHERSHIP.x * sx, MOTHERSHIP.y * sy, 3.5, 0, Math.PI * 2); rctx.fill();
+
+        // Salvage
+        rctx.fillStyle = '#a3e635';
+        game.salvage.forEach(sv => { rctx.fillRect(sv.x * sx - 1, sv.y * sy - 1, 2, 2); });
+
+        // Asteroids
+        rctx.fillStyle = '#fbbf24';
+        game.asteroids.forEach(a => { rctx.fillRect(a.x * sx - 1.2, a.y * sy - 1.2, 2.4, 2.4); });
+
+        // Satellites
+        game.sats.forEach(s => {
+          rctx.fillStyle = s.rpm <= 15 ? '#34d399' : '#fb7185';
+          rctx.beginPath(); rctx.arc(s.x * sx, s.y * sy, 2.4, 0, Math.PI * 2); rctx.fill();
+        });
+
+        // Gate / Waypoint
+        if (game.gate) {
+          rctx.strokeStyle = '#e879f9'; rctx.lineWidth = 1.6;
+          rctx.beginPath(); rctx.arc(game.gate.x * sx, game.gate.y * sy, 4.5, 0, Math.PI * 2); rctx.stroke();
+        }
+        if (game.waypoint) {
+          rctx.strokeStyle = '#e879f9'; rctx.lineWidth = 1.2;
+          rctx.beginPath();
+          rctx.moveTo(game.player.x * sx, game.player.y * sy);
+          rctx.lineTo(game.waypoint.x * sx, game.waypoint.y * sy);
+          rctx.stroke();
+          rctx.fillStyle = '#f0abfc';
+          rctx.beginPath(); rctx.arc(game.waypoint.x * sx, game.waypoint.y * sy, 3, 0, Math.PI * 2); rctx.fill();
+        }
+
+        // Player dot
+        rctx.fillStyle = '#38bdf8';
+        rctx.beginPath(); rctx.arc(game.player.x * sx, game.player.y * sy, 3.2, 0, Math.PI * 2); rctx.fill();
+      }
+
+      function drawBigMap() {
+        const mw = bigMap.width, mh = bigMap.height;
+        const vw = WORLD_W / mapView.zoom, vh = WORLD_H / mapView.zoom;
+        const toX = wx => ((wx - (mapView.cx - vw / 2)) / vw) * mw;
+        const toY = wy => ((wy - (mapView.cy - vh / 2)) / vh) * mh;
+        const z = mapView.zoom;
+        bctx.fillStyle = '#020617'; bctx.fillRect(0, 0, mw, mh);
+
+        bctx.strokeStyle = 'rgba(56,189,248,0.08)'; bctx.lineWidth = 1;
+        for (let gx = 0; gx <= WORLD_W; gx += 200) { bctx.beginPath(); bctx.moveTo(toX(gx), 0); bctx.lineTo(toX(gx), mh); bctx.stroke(); }
+        for (let gy = 0; gy <= WORLD_H; gy += 200) { bctx.beginPath(); bctx.moveTo(0, toY(gy)); bctx.lineTo(mw, toY(gy)); bctx.stroke(); }
+
+        SECTORS.forEach((sec, idx) => {
+          const x = toX(sec.bounds.x), y = toY(sec.bounds.y), w = (sec.bounds.w / vw) * mw, h = (sec.bounds.h / vh) * mh;
+          bctx.fillStyle = idx === game.sectorIdx ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.35)'; bctx.fillRect(x, y, w, h);
+          bctx.strokeStyle = idx === game.sectorIdx ? sec.color : 'rgba(148,163,184,0.28)'; bctx.lineWidth = idx === game.sectorIdx ? 2.5 : 1.2; bctx.strokeRect(x, y, w, h);
+          bctx.fillStyle = sec.color; bctx.font = `bold ${Math.round(14 + z * 2)}px "JetBrains Mono", monospace`; bctx.textAlign = 'left';
+          bctx.fillText(`SECTOR ${sec.id} · ${sec.name.toUpperCase()}`, x + 14, y + 28);
+        });
+
+        bctx.fillStyle = 'rgba(52,211,153,0.18)'; bctx.beginPath(); bctx.arc(toX(MOTHERSHIP.x), toY(MOTHERSHIP.y), 24 * z, 0, Math.PI * 2); bctx.fill();
+        bctx.strokeStyle = '#34d399'; bctx.lineWidth = 2; bctx.beginPath(); bctx.arc(toX(MOTHERSHIP.x), toY(MOTHERSHIP.y), 11 * z, 0, Math.PI * 2); bctx.stroke();
+        bctx.fillStyle = '#a7f3d0'; bctx.font = 'bold 11px "JetBrains Mono", monospace'; bctx.textAlign = 'center';
+        bctx.fillText('MOTHERSHIP RECYCLER', toX(MOTHERSHIP.x), toY(MOTHERSHIP.y) + 20 * z);
+
+        bctx.fillStyle = '#a3e635'; game.salvage.forEach(sv => { bctx.beginPath(); bctx.arc(toX(sv.x), toY(sv.y), 3.5 * z, 0, Math.PI * 2); bctx.fill(); });
+        bctx.fillStyle = '#fbbf24'; game.asteroids.forEach(a => { bctx.beginPath(); bctx.arc(toX(a.x), toY(a.y), 4.5 * z, 0, Math.PI * 2); bctx.fill(); });
+        game.sats.forEach(s => {
+          bctx.fillStyle = s.rpm <= 15 ? '#34d399' : (s.kind === 'heavy' ? '#f59e0b' : '#fb7185');
+          bctx.beginPath(); bctx.arc(toX(s.x), toY(s.y), 6 * z, 0, Math.PI * 2); bctx.fill();
+          bctx.strokeStyle = '#ffffff'; bctx.lineWidth = 1; bctx.stroke();
+          if (z >= 1.6) { bctx.fillStyle = '#e2e8f0'; bctx.font = 'bold 10px "JetBrains Mono", monospace'; bctx.fillText(`${Math.round(s.rpm)}RPM`, toX(s.x), toY(s.y) - 9 * z); }
+        });
+
+        if (game.gate) {
+          bctx.strokeStyle = '#e879f9'; bctx.lineWidth = 3; bctx.beginPath(); bctx.arc(toX(game.gate.x), toY(game.gate.y), 13 * z, 0, Math.PI * 2); bctx.stroke();
+          bctx.fillStyle = '#f0abfc'; bctx.font = 'bold 12px "JetBrains Mono", monospace'; bctx.fillText('WARP GATE', toX(game.gate.x), toY(game.gate.y) - 18 * z);
+        }
+        const navTarget = game.waypoint || game.gate;
+        if (navTarget) {
+          bctx.strokeStyle = 'rgba(232,121,249,0.75)'; bctx.lineWidth = 2; bctx.setLineDash([8, 6]);
+          bctx.beginPath(); bctx.moveTo(toX(game.player.x), toY(game.player.y)); bctx.lineTo(toX(navTarget.x), toY(navTarget.y)); bctx.stroke(); bctx.setLineDash([]);
+        }
+        if (game.waypoint) {
+          bctx.fillStyle = '#e879f9'; bctx.beginPath(); bctx.arc(toX(game.waypoint.x), toY(game.waypoint.y), 7 * z, 0, Math.PI * 2); bctx.fill();
+          bctx.fillStyle = '#f5d0fe'; bctx.font = 'bold 11px "JetBrains Mono", monospace'; bctx.fillText('WAYPOINT', toX(game.waypoint.x), toY(game.waypoint.y) - 12 * z);
+        }
+        bctx.save(); bctx.translate(toX(game.player.x), toY(game.player.y)); bctx.rotate(game.player.angle);
+        bctx.fillStyle = '#38bdf8'; bctx.beginPath(); bctx.moveTo(12, 0); bctx.lineTo(-9, -8); bctx.lineTo(-5, 0); bctx.lineTo(-9, 8); bctx.closePath(); bctx.fill(); bctx.restore();
+      }
+
+      // ================== RICH VECTOR DRAW HELPERS ==================
+      function drawMothership(tAll) {
+        ctx.save();
+        ctx.translate(MOTHERSHIP.x, MOTHERSHIP.y);
+        // Repair aura
+        const rg = ctx.createRadialGradient(0, 0, 30, 0, 0, MOTHERSHIP.r + 75);
+        rg.addColorStop(0, 'rgba(52,211,153,0.22)');
+        rg.addColorStop(0.65, 'rgba(16,185,129,0.08)');
+        rg.addColorStop(1, 'rgba(16,185,129,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(0, 0, MOTHERSHIP.r + 75, 0, Math.PI * 2); ctx.fill();
+
+        // Docking ring dashed
+        ctx.strokeStyle = 'rgba(52,211,153,0.45)';
+        ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+        ctx.beginPath(); ctx.arc(0, 0, MOTHERSHIP.r + 48, tAll * 0.25, tAll * 0.25 + Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Rotating truss ring
+        ctx.save();
+        ctx.rotate(tAll * 0.16);
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.stroke();
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          ctx.fillStyle = k % 2 === 0 ? '#34d399' : '#38bdf8';
+          ctx.beginPath(); ctx.arc(Math.cos(a) * 56, Math.sin(a) * 56, 3.8, 0, Math.PI * 2); ctx.fill();
+        }
+        // Huge solar wings
+        ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 1.5;
+        ctx.fillRect(-118, -12, 54, 24); ctx.strokeRect(-118, -12, 54, 24);
+        ctx.fillRect(64, -12, 54, 24); ctx.strokeRect(64, -12, 54, 24);
+        ctx.restore();
+
+        // Core hub
+        const coreGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, 28);
+        coreGrad.addColorStop(0, '#f8fafc'); coreGrad.addColorStop(0.5, '#94a3b8'); coreGrad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath(); ctx.arc(0, 0, 8 + Math.sin(tAll * 4) * 1.5, 0, Math.PI * 2); ctx.fill();
+
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillText('MOTHERSHIP · DOCK TO REPAIR', 0, MOTHERSHIP.r + 36);
+        ctx.restore();
+      }
+
+      function drawSatellite(s, tAll) {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+
+        // Diegetic circular RPM gauge arc around satellite
+        const rpmFrac = Math.min(1, s.rpm / Math.max(1, s.maxRpm));
+        ctx.strokeStyle = 'rgba(15,23,42,0.75)';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, s.r + 12, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = s.rpm <= 15 ? '#34d399' : (s.eddyGlow > 0.1 ? '#22d3ee' : '#f43f5e');
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(0, 0, s.r + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (s.rpm <= 15 ? 1 : rpmFrac)); ctx.stroke();
+
+        // Eddy glow halo
+        if (s.eddyGlow > 0.05) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const eg = ctx.createRadialGradient(0, 0, s.r * 0.5, 0, 0, s.r + 24);
+          eg.addColorStop(0, `rgba(34,211,238,${s.eddyGlow * 0.55})`);
+          eg.addColorStop(1, 'rgba(34,211,238,0)');
+          ctx.fillStyle = eg;
+          ctx.beginPath(); ctx.arc(0, 0, s.r + 24, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.rotate(s.angle);
+        if (s.kind === 'heavy') {
+          // Gold MLI Rocket Stage with nozzle
+          ctx.fillStyle = '#334155';
+          ctx.beginPath(); ctx.moveTo(-14, 24); ctx.lineTo(14, 24); ctx.lineTo(20, 35); ctx.lineTo(-20, 35); ctx.closePath(); ctx.fill();
+          const hg = ctx.createLinearGradient(-18, 0, 18, 0);
+          hg.addColorStop(0, '#92400e'); hg.addColorStop(0.35, '#fbbf24'); hg.addColorStop(0.7, '#d97706'); hg.addColorStop(1, '#78350f');
+          ctx.fillStyle = hg;
+          ctx.fillRect(-18, -26, 36, 52);
+          ctx.fillStyle = '#f8fafc'; ctx.fillRect(-18, -10, 36, 5);
+          ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 1; ctx.strokeRect(-18, -26, 36, 52);
+        } else if (s.kind === 'fragile') {
+          // High-contrast crimson Relay CubeSat with corner antennas
+          ctx.strokeStyle = '#fda4af'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-24, -24); ctx.lineTo(24, 24); ctx.moveTo(24, -24); ctx.lineTo(-24, 24); ctx.stroke();
+          ctx.fillStyle = '#be123c'; ctx.fillRect(-14, -14, 28, 28);
+          ctx.fillStyle = '#fb7185'; ctx.fillRect(-9, -9, 18, 18);
+          ctx.fillStyle = '#fff1f2'; ctx.fillRect(-4, -4, 8, 8);
+        } else if (s.kind === 'shard') {
+          ctx.fillStyle = '#64748b'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-6, -12); ctx.lineTo(-12, 5); ctx.lineTo(-2, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else {
+          // Detailed Alu-Sat with solar panels & metallic body
+          ctx.fillStyle = '#1e3a8a'; ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 1;
+          ctx.fillRect(-42, -9, 21, 18); ctx.strokeRect(-42, -9, 21, 18);
+          ctx.fillRect(21, -9, 21, 18); ctx.strokeRect(21, -9, 21, 18);
+          // Cell grid lines
+          ctx.strokeStyle = 'rgba(191,219,254,0.4)';
+          ctx.beginPath();
+          ctx.moveTo(-31, -9); ctx.lineTo(-31, 9); ctx.moveTo(31, -9); ctx.lineTo(31, 9);
+          ctx.moveTo(-42, 0); ctx.lineTo(-21, 0); ctx.moveTo(21, 0); ctx.lineTo(42, 0);
+          ctx.stroke();
+          // Metallic Aluminum Drum
+          const mg = ctx.createRadialGradient(-5, -5, 2, 0, 0, 19);
+          mg.addColorStop(0, '#f8fafc');
+          mg.addColorStop(0.6, s.rpm <= 15 ? '#6ee7b7' : '#cbd5e1');
+          mg.addColorStop(1, '#475569');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+          // Black optical stripe (matches the user's real IR sensor!)
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(8, -4, 9, 8);
+          // Blinking beacon LED
+          if (Math.sin(tAll * 6 + s.x) > 0.2) {
+            ctx.fillStyle = s.rpm <= 15 ? '#34d399' : '#f43f5e';
+            ctx.beginPath(); ctx.arc(-6, -6, 2.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+
+        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = s.rpm <= 15 ? '#34d399' : (s.eddyGlow > 0.1 ? '#22d3ee' : '#fca5a5');
+        ctx.fillText(s.rpm <= 15 ? 'LOCK OK' : `${Math.round(s.rpm)} RPM`, s.x, s.y + s.r + 25);
+      }
+
+      function drawCompassArrow(tx, ty, color, label) {
+        const dx = tx - game.player.x, dy = ty - game.player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 170) return;
+        const a = Math.atan2(dy, dx);
+        const cr = 74;
+        const ax = game.player.x + Math.cos(a) * cr;
+        const ay = game.player.y + Math.sin(a) * cr;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(a);
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -7); ctx.lineTo(-3, 0); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        if (label) {
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = color;
+          ctx.fillText(`${label} ${Math.round(dist)}m`, ax, ay + 15);
+        }
+      }
+
+      // ================== MAIN LOOP ==================
+      let last = performance.now(), tAll = 0;
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+        let dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        tAll += dt;
+
+        if (game.phase === 'PAUSED' || game.phase === 'MAP') return;
+        if (game.hitstop > 0) { game.hitstop -= dt; dt *= 0.18; }
+
+        if (game.storyTimer > 0) {
+          game.storyTimer -= dt;
+          if (game.storyTimer <= 0) document.getElementById('storyToast').classList.add('hidden');
+        }
+
+        const sec = currentSector();
+        const arrStat = ARRAY_STATS[game.arrayMode];
+
+        // Player Movement & Input
+        if (game.phase === 'PLAYING') {
+          let ix = 0, iy = 0;
+          if (game.keys['w'] || game.keys['arrowup']) iy -= 1;
+          if (game.keys['s'] || game.keys['arrowdown']) iy += 1;
+          if (game.keys['a'] || game.keys['arrowleft']) ix -= 1;
+          if (game.keys['d'] || game.keys['arrowright']) ix += 1;
+          if (game.joy.active) { ix += game.joy.dx; iy += game.joy.dy; }
+          if (game.gyroOn && (Math.abs(game.gyroX) > 0.07 || Math.abs(game.gyroY) > 0.07)) {
+            ix += game.gyroX * 1.15; iy += game.gyroY * 1.15;
+          }
+          const mag = Math.hypot(ix, iy);
+          if (mag > 1) { ix /= mag; iy /= mag; }
+
+          const accel = game.dashTimer > 0 ? 1500 : 1220;
+          game.player.vx += ix * accel * dt;
+          game.player.vy += iy * accel * dt;
+          const damp = game.dashTimer > 0 ? 0.94 : 0.89;
+          game.player.vx *= Math.pow(damp, dt * 60);
+          game.player.vy *= Math.pow(damp, dt * 60);
+          game.player.thrust = mag;
+
+          game.player.x = Math.max(40, Math.min(WORLD_W - 40, game.player.x + game.player.vx * dt));
+          game.player.y = Math.max(40, Math.min(WORLD_H - 40, game.player.y + game.player.vy * dt));
+
+          if (mag > 0.12) {
+            game.player.angle = Math.atan2(iy, ix);
+            mouseAim = false;
+          } else if (mouseAim) {
+            const wx = mouseX + game.cam.x - W / 2;
+            const wy = mouseY + game.cam.y - H / 2;
+            game.player.angle = Math.atan2(wy - game.player.y, wx - game.player.x);
+          }
+
+          if (game.dashTimer > 0) {
+            game.dashTimer -= dt;
+            game.player.trail.push({ x: game.player.x, y: game.player.y, a: game.player.angle, life: 0.28 });
+          }
+          if (game.player.muzzleFlash > 0) game.player.muzzleFlash -= dt;
+          if (game.fireCd > 0) game.fireCd -= dt;
+          if (game.hookCd > 0) game.hookCd -= dt;
+          if (game.flashTimer > 0) game.flashTimer -= dt;
+          if (game.burstQueue > 0) {
+            game.burstTimer -= dt;
+            if (game.burstTimer <= 0) {
+              const spread = (game.burstQueue - 2) * 0.055;
+              spawnLaserShot(spread);
+              sfx(780 + game.burstQueue * 45, 0.07, 'square', 0.032, 240);
+              vibe(8);
+              game.burstQueue -= 1;
+              game.burstTimer = 0.075;
+            }
+          }
+          game.liveFlux = game.braking ? arrStat.flux * game.brakeMult : 0;
+          game.liveTorque = 0;
+          game.dashEnergy = Math.min(100, game.dashEnergy + 24 * game.regenMult * dt);
+
+          if (game.braking && game.shield > 0) {
+            game.shield = Math.max(0, game.shield - arrStat.drain * dt);
+            if (game.shield <= 0) game.braking = false;
+          } else {
+            game.shield = Math.min(100, game.shield + 22 * game.regenMult * dt);
+          }
+
+          if (game.comboTimer > 0) {
+            game.comboTimer -= dt;
+            if (game.comboTimer <= 0) game.combo = 0;
+          }
+
+          // Smooth camera follow with velocity look-ahead
+          const targetCamX = Math.max(W / 2, Math.min(WORLD_W - W / 2, game.player.x + game.player.vx * 0.25));
+          const targetCamY = Math.max(H / 2, Math.min(WORLD_H - H / 2, game.player.y + game.player.vy * 0.25));
+          game.cam.x += (WORLD_W <= W ? WORLD_W / 2 - game.cam.x : (targetCamX - game.cam.x)) * Math.min(1, dt * 6.5);
+          game.cam.y += (WORLD_H <= H ? WORLD_H / 2 - game.cam.y : (targetCamY - game.cam.y)) * Math.min(1, dt * 6.5);
+
+          // Mothership Docking Repair
+          const dMother = Math.hypot(game.player.x - MOTHERSHIP.x, game.player.y - MOTHERSHIP.y);
+          if (dMother < MOTHERSHIP.r + 58) {
+            game.shield = Math.min(100, game.shield + 45 * dt);
+            if (game.hull < 5 && game.recycleMeter >= 120) {
+              game.recycleMeter -= 120; game.hull += 1;
+              floatText(game.player.x, game.player.y - 30, 'MOTHERSHIP: +1 HULL!', '#34d399');
+              sfx(520, 0.2, 'triangle', 0.08, 880);
+            }
+          }
+
+          // Spawn incoming asteroids
+          game.asteroidTimer -= dt;
+          if (game.asteroidTimer <= 0 && game.asteroids.length < 10) {
+            spawnAsteroid();
+            game.asteroidTimer = Math.max(1.8, sec.astRate);
+          }
+
+          // Check Warp Gate entry
+          if (game.gate && Math.hypot(game.player.x - game.gate.x, game.player.y - game.gate.y) < 58) {
+            openUpgradeDraft();
+          }
+          // Clear custom waypoint when reached
+          if (game.waypoint && Math.hypot(game.player.x - game.waypoint.x, game.player.y - game.waypoint.y) < 65) {
+            floatText(game.waypoint.x, game.waypoint.y - 18, 'WAYPOINT REACHED', '#f0abfc');
+            game.waypoint = null;
+          }
+        }
+
+        // ================== RENDER SCENE ==================
+        ctx.save();
+        if (game.shake > 0) {
+          game.shake = Math.max(0, game.shake - dt * 24);
+          ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+        }
+
+        // Deep cosmos base
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0, 0, W, H);
+
+        // Earth Limb & Atmospheric Glow (parallax horizon)
+        const eR = Math.max(W, H) * 0.98;
+        const eX = W / 2 - (game.cam.x - WORLD_W / 2) * 0.05;
+        const eY = H + eR * 0.84 - (game.cam.y - WORLD_H / 2) * 0.03;
+        const eg = ctx.createRadialGradient(eX, eY, eR * 0.72, eX, eY, eR * 1.07);
+        eg.addColorStop(0, sec.earthA);
+        eg.addColorStop(0.75, sec.earthB);
+        eg.addColorStop(0.91, sec.earthGlow);
+        eg.addColorStop(1, 'rgba(2,6,23,0)');
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.arc(eX, eY, eR * 1.07, 0, Math.PI * 2); ctx.fill();
+
+        // Subtle animated aurora ribbon on the horizon
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = sec.aurora;
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        ctx.arc(eX, eY, eR * 0.94, Math.PI * 1.2 + Math.sin(tAll * 0.35) * 0.06, Math.PI * 1.8 + Math.cos(tAll * 0.25) * 0.06);
+        ctx.stroke();
+        ctx.restore();
+
+        // World Transform
+        ctx.save();
+        ctx.translate(Math.round(W / 2 - game.cam.x), Math.round(H / 2 - game.cam.y));
+
+        // Nebula clouds
+        nebulaClouds.forEach(nb => {
+          if (Math.abs(nb.x - game.cam.x) > W + nb.r || Math.abs(nb.y - game.cam.y) > H + nb.r) return;
+          const g = ctx.createRadialGradient(nb.x, nb.y, 10, nb.x, nb.y, nb.r);
+          g.addColorStop(0, nb.c); g.addColorStop(1, 'rgba(2,6,23,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(nb.x, nb.y, nb.r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Subtle Orbital Coordinate Grid (gives strong motion feel across big map)
+        ctx.strokeStyle = 'rgba(56,189,248,0.065)';
+        ctx.lineWidth = 1;
+        const startGx = Math.floor((game.cam.x - W / 2) / 160) * 160;
+        const startGy = Math.floor((game.cam.y - H / 2) / 160) * 160;
+        for (let gx = startGx; gx < game.cam.x + W / 2 + 160; gx += 160) {
+          ctx.beginPath(); ctx.moveTo(gx, game.cam.y - H / 2); ctx.lineTo(gx, game.cam.y + H / 2); ctx.stroke();
+        }
+        for (let gy = startGy; gy < game.cam.y + H / 2 + 160; gy += 160) {
+          ctx.beginPath(); ctx.moveTo(game.cam.x - W / 2, gy); ctx.lineTo(game.cam.x + W / 2, gy); ctx.stroke();
+        }
+
+        // World Border
+        ctx.strokeStyle = 'rgba(244,63,94,0.45)'; ctx.lineWidth = 4;
+        ctx.strokeRect(20, 20, WORLD_W - 40, WORLD_H - 40);
+
+        // Stars
+        starsFar.forEach(s => {
+          if (Math.abs(s.x - game.cam.x) > W * 0.65 || Math.abs(s.y - game.cam.y) > H * 0.65) return;
+          ctx.globalAlpha = s.a; ctx.fillStyle = s.c;
+          ctx.fillRect(s.x, s.y, s.r, s.r);
+        });
+        starsMid.forEach(s => {
+          if (Math.abs(s.x - game.cam.x) > W * 0.65 || Math.abs(s.y - game.cam.y) > H * 0.65) return;
+          ctx.globalAlpha = s.a * (0.7 + 0.3 * Math.sin(tAll * 2.1 + s.ph)); ctx.fillStyle = s.c;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        });
+        starsNear.forEach(s => {
+          if (Math.abs(s.x - game.cam.x) > W * 0.65 || Math.abs(s.y - game.cam.y) > H * 0.65) return;
+          ctx.globalAlpha = s.a * (0.75 + 0.25 * Math.sin(tAll * 3.0 + s.ph)); ctx.fillStyle = s.c;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Draw Mothership Recycler
+        drawMothership(tAll);
+
+        // Draw Warp Gate if unlocked
+        if (game.gate) {
+          ctx.save();
+          ctx.translate(game.gate.x, game.gate.y);
+          ctx.globalCompositeOperation = 'lighter';
+          const gg = ctx.createRadialGradient(0, 0, 8, 0, 0, 74);
+          gg.addColorStop(0, 'rgba(240,171,252,0.85)');
+          gg.addColorStop(0.5, 'rgba(192,38,211,0.35)');
+          gg.addColorStop(1, 'rgba(192,38,211,0)');
+          ctx.fillStyle = gg;
+          ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#f0abfc'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 42, tAll * 3, tAll * 3 + Math.PI * 1.6); ctx.stroke();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, 28, -tAll * 4, -tAll * 4 + Math.PI * 1.4); ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#f5d0fe'; ctx.font = 'bold 11px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+          ctx.fillText('ENTER WARP GATE', 0, 62);
+          ctx.restore();
+        }
+
+        // Update & Draw Satellites
+        for (let i = game.sats.length - 1; i >= 0; i--) {
+          const s = game.sats[i];
+          if (game.phase === 'PLAYING') {
+            s.x += s.vx * dt; s.y += s.vy * dt;
+            if (s.x < 60 || s.x > WORLD_W - 60) s.vx *= -1;
+            if (s.y < 60 || s.y > WORLD_H - 60) s.vy *= -1;
+            if (s.hitCd > 0) s.hitCd -= dt;
+
+            const dist = Math.hypot(s.x - game.player.x, s.y - game.player.y);
+            if (game.braking && dist < game.haloRange && s.rpm > 0) {
+              const prox = 1 - Math.max(0, (dist - 36) / (game.haloRange - 36));
+              const decel = (56 * arrStat.power * game.brakeMult * (0.45 + prox * 0.9)) / s.inertia;
+              s.rpm = Math.max(0, s.rpm - decel * dt);
+              game.liveTorque += decel * 1.25;
+              s.eddyGlow = Math.min(1, s.eddyGlow + dt * 5.8);
+              if (Math.random() < 0.45) burst(s.x, s.y, '#22d3ee', 1, 75);
+              // Glowing magnetic tether arc
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.strokeStyle = `rgba(34,211,238,${0.32 + prox * 0.5})`;
+              ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+              ctx.beginPath(); ctx.moveTo(game.player.x, game.player.y); ctx.lineTo(s.x, s.y); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.restore();
+              game.humCd -= dt;
+              if (game.humCd <= 0) { game.humCd = 0.13; sfx(130 + s.rpm * 0.9, 0.09, 'sine', 0.025); }
+            } else {
+              s.eddyGlow = Math.max(0, s.eddyGlow - dt * 3);
+            }
+
+            if (dist < s.r + game.player.r + 6) {
+              if (s.rpm <= 15) {
+                game.combo = game.comboTimer > 0 ? Math.min(5, game.combo + 1) : 1;
+                game.comboTimer = 7.0;
+                const earned = s.pts * game.combo;
+                game.score += earned;
+                game.totalCaptured += 1;
+                game.sectorCaptures += 1;
+                game.hitstop = 0.045;
+                burst(s.x, s.y, '#34d399', 26, 180);
+                shockRing(s.x, s.y, '#34d399', 72);
+                floatText(s.x, s.y - 20, `+${earned}${game.combo > 1 ? ' ×' + game.combo : ''}`, '#34d399');
+                dropSalvage(s.x, s.y, s.kind === 'heavy' ? 120 : 50, false);
+                sfx(460 + game.combo * 75, 0.18, 'triangle', 0.1, 900 + game.combo * 85);
+                vibe([18, 20, 30]);
+                game.sats.splice(i, 1);
+                if (!game.gate && game.sectorCaptures >= sec.targetCaptures) openGate();
+                updateHud();
+                continue;
+              } else if (s.hitCd <= 0) {
+                s.hitCd = 0.95; game.hull -= 1; game.combo = 0; game.shake = 16; game.hitstop = 0.075; game.flashTimer = 0.32;
+                const ang = Math.atan2(s.y - game.player.y, s.x - game.player.x);
+                s.vx = Math.cos(ang) * 125; s.vy = Math.sin(ang) * 125;
+                burst(s.x, s.y, '#f87171', 28, 210);
+                shockRing(s.x, s.y, '#f87171', 76);
+                floatText(s.x, s.y - 20, s.kind === 'fragile' ? 'SHATTERED!' : 'KESSLER HIT!', '#f87171');
+                sfx(130, 0.28, 'sawtooth', 0.12, 46);
+                vibe([60, 30, 60]);
+                if (s.kind === 'fragile') {
+                  game.sats.splice(i, 1);
+                  game.sats.push(spawnSat('shard', s.x - 16, s.y, sec.id));
+                  game.sats.push(spawnSat('shard', s.x + 16, s.y, sec.id));
+                }
+                updateHud();
+                if (game.hull <= 0) { endGame(false); break; }
+              }
+            }
+          }
+          s.angle += (s.rpm * 2 * Math.PI / 60) * dt * 0.48;
+          if (Math.abs(s.x - game.cam.x) < W * 0.65 && Math.abs(s.y - game.cam.y) < H * 0.65) {
+            drawSatellite(s, tAll);
+          }
+        }
+
+        // Debris-to-Debris Collision -> Kessler Chain Reaction!
+        if (game.phase === 'PLAYING') {
+          for (let i = game.sats.length - 1; i >= 0; i--) {
+            for (let j = i - 1; j >= 0; j--) {
+              const a = game.sats[i], b = game.sats[j];
+              if (!a || !b) continue;
+              if (Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r - 2) {
+                const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+                burst(mx, my, '#fb923c', 32, 230);
+                shockRing(mx, my, '#f97316', 86);
+                floatText(mx, my - 18, 'DEBRIS COLLISION!', '#fb923c');
+                sfx(108, 0.34, 'sawtooth', 0.11, 36);
+                game.shake = Math.max(game.shake, 13);
+                dropSalvage(mx, my, 35, false);
+                const spawnShards = (a.kind !== 'shard' && b.kind !== 'shard');
+                game.sats.splice(i, 1);
+                game.sats.splice(j, 1);
+                if (spawnShards && game.sats.length < 14) {
+                  game.sats.push(spawnSat('shard', mx - 18, my, sec.id));
+                  game.sats.push(spawnSat('shard', mx + 18, my, sec.id));
+                }
+                i = game.sats.length;
+                break;
+              }
+            }
+          }
+        }
+
+        // Lasers
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = game.lasers.length - 1; i >= 0; i--) {
+          const l = game.lasers[i];
+          l.x += l.vx * dt; l.y += l.vy * dt; l.life -= dt;
+          if (l.life <= 0) { game.lasers.splice(i, 1); continue; }
+          let hit = false;
+          for (let j = game.asteroids.length - 1; j >= 0; j--) {
+            const ast = game.asteroids[j];
+            if (Math.hypot(l.x - ast.x, l.y - ast.y) < ast.r + 7) {
+              hit = true; ast.hp -= l.dmg;
+              burst(l.x, l.y, '#fbbf24', 12, 140);
+              if (ast.hp <= 0) {
+                game.score += 80;
+                shockRing(ast.x, ast.y, '#fbbf24', 52);
+                burst(ast.x, ast.y, '#f59e0b', 22, 190);
+                floatText(ast.x, ast.y - 14, '+80 ASTEROID', '#fbbf24');
+                dropSalvage(ast.x, ast.y, 30, false);
+                sfx(310, 0.16, 'sawtooth', 0.08, 92);
+                vibe(20);
+                game.asteroids.splice(j, 1);
+              }
+              break;
+            }
+          }
+          if (hit) { game.lasers.splice(i, 1); continue; }
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(l.x - l.vx * 0.032, l.y - l.vy * 0.032); ctx.stroke();
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 7; ctx.globalAlpha = 0.45;
+          ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(l.x - l.vx * 0.032, l.y - l.vy * 0.032); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+
+        // Asteroids
+        for (let i = game.asteroids.length - 1; i >= 0; i--) {
+          const ast = game.asteroids[i];
+          ast.x += ast.vx * dt; ast.y += ast.vy * dt; ast.angle += ast.spin * dt;
+          if (ast.x < -80 || ast.x > WORLD_W + 80 || ast.y < -80 || ast.y > WORLD_H + 80) {
+            game.asteroids.splice(i, 1); continue;
+          }
+          if (game.phase === 'PLAYING') {
+            if (Math.hypot(ast.x - game.player.x, ast.y - game.player.y) < ast.r + game.player.r) {
+              game.hull -= 1; game.shake = 16; game.combo = 0; game.flashTimer = 0.32;
+              burst(ast.x, ast.y, '#f87171', 26, 200);
+              shockRing(ast.x, ast.y, '#f87171', 64);
+              floatText(ast.x, ast.y - 16, 'ASTEROID HIT!', '#f87171');
+              sfx(118, 0.28, 'sawtooth', 0.12, 42);
+              vibe([60, 40, 60]);
+              game.asteroids.splice(i, 1);
+              if (game.hull <= 0) { endGame(false); break; }
+              continue;
+            }
+            for (let j = game.sats.length - 1; j >= 0; j--) {
+              const s = game.sats[j];
+              if (Math.hypot(ast.x - s.x, ast.y - s.y) < ast.r + s.r) {
+                burst(s.x, s.y, '#fb923c', 28, 210);
+                shockRing(s.x, s.y, '#f97316', 74);
+                floatText(s.x, s.y - 16, 'IMPACT DESTROY!', '#fb923c');
+                dropSalvage(s.x, s.y, 45, false);
+                game.sats.splice(j, 1);
+                game.asteroids.splice(i, 1);
+                break;
+              }
+            }
+          }
+          if (!game.asteroids[i]) continue;
+          if (Math.abs(ast.x - game.cam.x) < W * 0.65 && Math.abs(ast.y - game.cam.y) < H * 0.65) {
+            ctx.save(); ctx.translate(ast.x, ast.y); ctx.rotate(ast.angle);
+            const ag = ctx.createRadialGradient(-ast.r * 0.3, -ast.r * 0.3, 2, 0, 0, ast.r);
+            ag.addColorStop(0, '#a8a29e'); ag.addColorStop(0.65, '#57534e'); ag.addColorStop(1, '#292524');
+            ctx.fillStyle = ag; ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ast.verts.forEach((v, idx) => {
+              const px = Math.cos(v.a) * v.rr, py = Math.sin(v.a) * v.rr;
+              if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = 'rgba(28,25,23,0.55)';
+            ctx.beginPath(); ctx.arc(ast.r * 0.25, -ast.r * 0.2, ast.r * 0.22, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Aluminum Salvage Cores
+        for (let i = game.salvage.length - 1; i >= 0; i--) {
+          const sv = game.salvage[i];
+          sv.x += sv.vx * dt; sv.y += sv.vy * dt; sv.vx *= 0.96; sv.vy *= 0.96; sv.life -= dt;
+          if (sv.life <= 0) { game.salvage.splice(i, 1); continue; }
+          const d = Math.hypot(sv.x - game.player.x, sv.y - game.player.y);
+          if (d < 155) {
+            sv.x += ((game.player.x - sv.x) / Math.max(1, d)) * 280 * dt;
+            sv.y += ((game.player.y - sv.y) / Math.max(1, d)) * 280 * dt;
+          }
+          if (d < game.player.r + 16) {
+            game.recycleKg += sv.kg; game.recycleMeter += sv.kg; game.score += 45;
+            sfx(680, 0.12, 'sine', 0.06, 1020);
+            if (game.recycleMeter >= 200) {
+              game.recycleMeter -= 200;
+              if (game.hull < 5) { game.hull += 1; floatText(game.player.x, game.player.y - 28, 'RECYCLED: +1 HULL!', '#a3e635'); }
+              else { game.score += 220; floatText(game.player.x, game.player.y - 28, 'RECYCLED: +220 BONUS!', '#a3e635'); }
+            } else {
+              floatText(sv.x, sv.y - 12, `+${sv.kg}kg AL`, '#a3e635');
+            }
+            game.salvage.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(163,230,53,0.45)';
+          ctx.beginPath(); ctx.arc(sv.x, sv.y, 10 + Math.sin(tAll * 8) * 2, 0, Math.PI * 2); ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.fillStyle = '#bef264';
+          ctx.beginPath(); ctx.arc(sv.x, sv.y, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        // Grapple Hook Shoot Physics & Tether Render
+        if (game.hook) {
+          const hk = game.hook;
+          if (hk.state === 'OUT') {
+            hk.x += hk.vx * dt; hk.y += hk.vy * dt; hk.dist += Math.hypot(hk.vx, hk.vy) * dt;
+            // Check satellite grab
+            for (let i = game.sats.length - 1; i >= 0; i--) {
+              const s = game.sats[i];
+              if (Math.hypot(hk.x - s.x, hk.y - s.y) < s.r + 16) {
+                hk.target = s; hk.state = 'PULL_SAT';
+                s.rpm = Math.max(0, s.rpm - 45);
+                s.eddyGlow = 1.0;
+                burst(s.x, s.y, '#c4b5fd', 12, 140);
+                floatText(s.x, s.y - 18, s.rpm <= 15 ? 'HOOK LOCKED!' : 'REELING + DAMPING', '#c4b5fd');
+                sfx(580, 0.14, 'triangle', 0.08, 320); vibe(20);
+                break;
+              }
+            }
+            // Check salvage snatch
+            if (hk.state === 'OUT') {
+              for (let i = game.salvage.length - 1; i >= 0; i--) {
+                const sv = game.salvage[i];
+                if (Math.hypot(hk.x - sv.x, hk.y - sv.y) < 22) {
+                  hk.target = sv; hk.state = 'PULL_SV';
+                  floatText(sv.x, sv.y - 12, 'SNATCHED!', '#bef264');
+                  sfx(660, 0.1, 'sine', 0.06, 980);
+                  break;
+                }
+              }
+            }
+            // Check asteroid deflection
+            if (hk.state === 'OUT') {
+              for (let i = game.asteroids.length - 1; i >= 0; i--) {
+                const a = game.asteroids[i];
+                if (Math.hypot(hk.x - a.x, hk.y - a.y) < a.r + 10) {
+                  burst(hk.x, hk.y, '#fbbf24', 10, 120);
+                  a.hp -= 1;
+                  if (a.hp <= 0) { game.score += 80; dropSalvage(a.x, a.y, 30, false); game.asteroids.splice(i, 1); }
+                  hk.state = 'RETURN';
+                  break;
+                }
+              }
+            }
+            if (hk.dist > 410) hk.state = 'RETURN';
+          } else if (hk.state === 'PULL_SAT') {
+            const s = hk.target;
+            if (!s || game.sats.indexOf(s) === -1) { hk.state = 'RETURN'; }
+            else {
+              const ang = Math.atan2(game.player.y - s.y, game.player.x - s.x);
+              const d = Math.hypot(game.player.x - s.x, game.player.y - s.y);
+              s.x += Math.cos(ang) * 380 * dt; s.y += Math.sin(ang) * 380 * dt;
+              s.rpm = Math.max(0, s.rpm - 72 * dt);
+              s.eddyGlow = 0.9;
+              hk.x = s.x; hk.y = s.y;
+              if (d < s.r + game.player.r + 20) {
+                if (s.rpm <= 22) {
+                  game.combo = game.comboTimer > 0 ? Math.min(5, game.combo + 1) : 1; game.comboTimer = 7.0;
+                  const earned = Math.round(s.pts * 1.5) * game.combo;
+                  game.score += earned; game.totalCaptured += 1; game.sectorCaptures += 1;
+                  burst(s.x, s.y, '#c4b5fd', 24, 180); shockRing(s.x, s.y, '#a78bfa', 76);
+                  floatText(s.x, s.y - 20, `GRAPPLE +${earned}!`, '#c4b5fd');
+                  dropSalvage(s.x, s.y, s.kind === 'heavy' ? 120 : 50, false);
+                  const si = game.sats.indexOf(s); if (si !== -1) game.sats.splice(si, 1);
+                  sfx(540, 0.2, 'triangle', 0.1, 980); vibe([18, 16, 26]);
+                  if (!game.gate && game.sectorCaptures >= sec.targetCaptures) openGate();
+                }
+                game.hook = null;
+              }
+            }
+          } else if (hk.state === 'PULL_SV') {
+            const sv = hk.target;
+            if (!sv || game.salvage.indexOf(sv) === -1) { hk.state = 'RETURN'; }
+            else {
+              const ang = Math.atan2(game.player.y - sv.y, game.player.x - sv.x);
+              sv.x += Math.cos(ang) * 460 * dt; sv.y += Math.sin(ang) * 460 * dt;
+              hk.x = sv.x; hk.y = sv.y;
+              if (Math.hypot(game.player.x - sv.x, game.player.y - sv.y) < 34) game.hook = null;
+            }
+          } else if (hk.state === 'RETURN') {
+            const ang = Math.atan2(game.player.y - hk.y, game.player.x - hk.x);
+            hk.x += Math.cos(ang) * 780 * dt; hk.y += Math.sin(ang) * 780 * dt;
+            if (Math.hypot(game.player.x - hk.x, game.player.y - hk.y) < 28) game.hook = null;
+          }
+
+          if (game.hook) {
+            ctx.save();
+            ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(game.player.x, game.player.y); ctx.lineTo(game.hook.x, game.hook.y); ctx.stroke();
+            ctx.translate(game.hook.x, game.hook.y);
+            ctx.rotate(Math.atan2(game.hook.y - game.player.y, game.hook.x - game.player.x));
+            ctx.fillStyle = '#ddd6fe';
+            ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-4, -8); ctx.lineTo(0, 0); ctx.lineTo(-4, 8); ctx.closePath(); ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Dash Trail
+        for (let i = game.player.trail.length - 1; i >= 0; i--) {
+          const tr = game.player.trail[i];
+          tr.life -= dt;
+          if (tr.life <= 0) { game.player.trail.splice(i, 1); continue; }
+          ctx.save();
+          ctx.translate(tr.x, tr.y); ctx.rotate(tr.a);
+          ctx.globalAlpha = tr.life * 1.4;
+          ctx.fillStyle = '#818cf8';
+          ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-12, -10); ctx.lineTo(-7, 0); ctx.lineTo(-12, 10); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+
+        // Player Rescue Craft & Halbach Halo
+        if (game.phase === 'PLAYING' || game.phase === 'UPGRADE') {
+          ctx.save();
+          ctx.translate(game.player.x, game.player.y);
+          if (game.braking) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const aura = ctx.createRadialGradient(0, 0, 18, 0, 0, game.haloRange);
+            aura.addColorStop(0, arrStat.glow); aura.addColorStop(1, 'rgba(56,189,248,0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath(); ctx.arc(0, 0, game.haloRange, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            ctx.strokeStyle = arrStat.color; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+            ctx.beginPath(); ctx.arc(0, 0, game.haloRange, tAll * 2.5, tAll * 2.5 + Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.rotate(game.player.angle);
+          // Dynamic plasma thruster plumes
+          const spd = Math.hypot(game.player.vx, game.player.vy);
+          if (spd > 28 || game.player.thrust > 0.1) {
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            const len = 18 + Math.min(28, spd * 0.065) + Math.random() * 8;
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(-12 - len, 0); ctx.lineTo(-12, 6); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath(); ctx.moveTo(-12, -3); ctx.lineTo(-12 - len * 0.6, 0); ctx.lineTo(-12, 3); ctx.closePath(); ctx.fill();
+            ctx.restore();
+          }
+          // Laser muzzle flash
+          if (game.player.muzzleFlash > 0) {
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(24, 0, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          // Halbach Array C-Halo with discrete N/S magnet cubes
+          ctx.strokeStyle = arrStat.color; ctx.lineWidth = 6.5;
+          ctx.beginPath(); ctx.arc(6, 0, 26, -Math.PI * 0.56, Math.PI * 0.56); ctx.stroke();
+          for (let k = -3; k <= 3; k++) {
+            const a = k * 0.27;
+            ctx.fillStyle = k % 2 === 0 ? '#ef4444' : '#3b82f6';
+            ctx.fillRect(6 + Math.cos(a) * 26 - 3, Math.sin(a) * 26 - 3, 6, 6);
+          }
+          // Metallic Craft Body & Cockpit
+          const bg = ctx.createLinearGradient(-14, -12, 16, 12);
+          bg.addColorStop(0, '#f8fafc'); bg.addColorStop(0.6, '#cbd5e1'); bg.addColorStop(1, '#475569');
+          ctx.fillStyle = bg;
+          ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-14, -13); ctx.lineTo(-8, 0); ctx.lineTo(-14, 13); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#0ea5e9';
+          ctx.beginPath(); ctx.ellipse(2, 0, 6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          // Diegetic Navigation Compass Arrows
+          if (game.sats.length > 0) {
+            let tg = null, td = 340;
+            game.sats.forEach(s => { const d = Math.hypot(s.x - game.player.x, s.y - game.player.y); if (d < td) { td = d; tg = s; } });
+            if (tg) {
+              const rr = tg.r + 18, c = tg.rpm <= 15 ? '#34d399' : '#c4b5fd';
+              ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.translate(tg.x, tg.y); ctx.rotate(tAll * 1.4);
+              [0, Math.PI/2, Math.PI, Math.PI*1.5].forEach(q => {
+                ctx.beginPath(); ctx.arc(0, 0, rr, q - 0.28, q + 0.28); ctx.stroke();
+              });
+              ctx.restore();
+            }
+          }
+          if (game.waypoint) {
+            drawCompassArrow(game.waypoint.x, game.waypoint.y, '#e879f9', 'WP');
+          } else if (game.gate) {
+            drawCompassArrow(game.gate.x, game.gate.y, '#e879f9', 'GATE');
+          } else if (game.sats.length > 0) {
+            let nearest = game.sats[0], nd = Infinity;
+            game.sats.forEach(s => { const d = Math.hypot(s.x - game.player.x, s.y - game.player.y); if (d < nd) { nd = d; nearest = s; } });
+            drawCompassArrow(nearest.x, nearest.y, '#22d3ee', 'SAT');
+          }
+        }
+
+        // Shockwave Rings
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = game.rings.length - 1; i >= 0; i--) {
+          const rg = game.rings[i];
+          rg.life -= dt;
+          if (rg.life <= 0) { game.rings.splice(i, 1); continue; }
+          const t = 1 - rg.life / rg.max;
+          ctx.globalAlpha = 1 - t; ctx.strokeStyle = rg.c; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r + t * rg.maxR, 0, Math.PI * 2); ctx.stroke();
+        }
+        // Particles
+        for (let i = game.particles.length - 1; i >= 0; i--) {
+          const p = game.particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+          if (p.life <= 0) { game.particles.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.c;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+
+        // Floating Combat & Score Text
+        ctx.font = 'bold 13px Inter, sans-serif'; ctx.textAlign = 'center';
+        for (let i = game.floats.length - 1; i >= 0; i--) {
+          const f = game.floats[i];
+          f.y -= 40 * dt; f.life -= dt * 1.05;
+          if (f.life <= 0) { game.floats.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = f.c;
+          ctx.fillText(f.txt, f.x, f.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore(); // end world transform
+        if (game.flashTimer > 0) {
+          ctx.fillStyle = `rgba(244,63,94,${Math.min(0.28, game.flashTimer)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+        ctx.restore(); // end shake transform
+
+        if (game.phase === 'PLAYING') {
+          updateHud();
+          drawMinimap();
+        }
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
